@@ -378,14 +378,14 @@ window.YeJian.createSync = function ({ state, storage, profiles, view, reading, 
     await client.triggerWorkflow(crawlerRepo, "crawl-fanqie.yml", "main", { book_id: bookId });
     view.setCloudCrawlStatus("已派发任务，等待 GitHub Actions 执行…");
     let finishedRun = null;
-    const deadline = Date.now() + 150000;
+    const deadline = Date.now() + 240000;
     while (Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 3000));
       const data = await client.listWorkflowRuns(crawlerRepo, "crawl-fanqie.yml");
       const run = (data.workflow_runs || []).find((item) => Date.parse(item.created_at) >= dispatchedAt - 15000);
       if (!run) continue;
       if (run.status === "completed") { finishedRun = run; break; }
-      view.setCloudCrawlStatus(run.status === "in_progress" ? "正在抓取番茄小说章节…" : "抓取任务排队中…");
+      view.setCloudCrawlStatus(run.status === "in_progress" ? "正在分批高速抓取到最新章节…" : "抓取任务排队中…");
     }
     if (!finishedRun) {
       view.setCloudCrawlStatus("抓取任务仍在后台运行，请稍后点击“同步”查看");
