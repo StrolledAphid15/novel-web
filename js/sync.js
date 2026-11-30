@@ -350,16 +350,17 @@ window.YeJian.createSync = function ({ state, storage, profiles, view, reading, 
 
   function parseFanqieInput(rawInput) {
     const text = String(rawInput || "").trim();
+    if (!text) return "";
     const idMatch = text.match(/(?:fanqienovel\.com\/page\/|[?&]book_id=|^)(\d+)(?:[/?&#\s]|$)/);
     if (idMatch) return idMatch[1];
     const urlMatch = text.match(/https?:\/\/[^\s"'<>]+/i);
     if (urlMatch) return urlMatch[0];
-    return "";
+    return text.replace(/^《|》$/g, "").trim();
   }
 
   async function crawlFanqieUrl(rawInput) {
     const target = parseFanqieInput(rawInput);
-    if (!target) throw new Error("请粘贴番茄分享链接（可带文字）、网页链接或纯数字书号");
+    if (!target) throw new Error("请输入番茄书名、分享链接或数字书号");
     if (navigator.onLine === false) throw new Error("当前离线，请联网后再抓取");
     const bookId = target;
     const { repository, token, crawlerRepo } = storage.loadGitHubConfig();
