@@ -105,6 +105,9 @@
     $("#export-backup").addEventListener("click", () => library.downloadBackup().catch((error) => view.notify(error.message)));
     $("#import-backup").addEventListener("click", () => $("#backup-input").click());
     $("#sync-open").addEventListener("click", view.openSettings);
+    $("#github-crawler-repo").addEventListener("change", () => {
+      storage.saveGitHubConfig({ ...storage.loadGitHubConfig(), crawlerRepo: view.readGitHubConfig().crawlerRepo });
+    });
     $("#github-sync").addEventListener("click", () => sync.run());
     $("#font-down").addEventListener("click", () => reading.setFontSize(state.fontSize - 1));
     $("#font-up").addEventListener("click", () => reading.setFontSize(state.fontSize + 1));

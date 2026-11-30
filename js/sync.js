@@ -200,7 +200,7 @@ window.YeJian.createSync = function ({ state, storage, profiles, view, reading, 
 
   async function syncToGitHub({ automatic = false } = {}) {
     if (syncInProgress) { syncPending = syncPending || automatic; return false; }
-    const { repository, token, sourceBranch } = automatic ? storage.loadGitHubConfig() : view.readGitHubConfig();
+    const { repository, token, sourceBranch, crawlerRepo } = automatic ? storage.loadGitHubConfig() : view.readGitHubConfig();
     const client = window.YeJian.createGithub({ repository, token, storage });
     const branch = GITHUB_BOOKS_BRANCH;
     const readerId = state.activeReaderId;
@@ -228,7 +228,7 @@ window.YeJian.createSync = function ({ state, storage, profiles, view, reading, 
     syncInProgress = true;
     syncLockTimer = setInterval(refreshSyncLock, 5000);
     const runId = ++syncRunId;
-    storage.saveGitHubConfig({ repository, token, sourceBranch });
+    storage.saveGitHubConfig({ repository, token, sourceBranch, crawlerRepo });
     view.setSyncFeedback(automatic ? "正在自动同步…" : "正在连接 GitHub…");
     try {
       await reading.saveProgress();
