@@ -161,7 +161,6 @@ window.YeJian = { model: (() => {
     const match = typeof book?.filePath === "string" ? book.filePath.trim().match(/^sync\/books\/([^/]+)\/[^/]+$/) : null;
     if (match) {
       const sub = match[1];
-      if (sub === "qidian") return "起点";
       if (sub === "fanqie") return "番茄";
       if (sub === "local") return LOCAL_FOLDER;
       return sub;

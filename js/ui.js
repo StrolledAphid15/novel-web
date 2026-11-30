@@ -86,7 +86,7 @@ window.YeJian.createUi = function ({ state, storage, profiles }) {
       if (!grouped.has(key)) grouped.set(key, []);
       grouped.get(key).push(book);
     }
-    const preferredOrder = new Map([["起点", 0], ["番茄", 1], [LOCAL_FOLDER, 2]]);
+    const preferredOrder = new Map([["番茄", 0], [LOCAL_FOLDER, 1]]);
     const folders = [...grouped.entries()]
       .filter(([key, items]) => key !== LOCAL_FOLDER || items.length > 0 || declaredFolders.includes(LOCAL_FOLDER))
       .sort(([a], [b]) => {
