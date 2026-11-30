@@ -1,5 +1,5 @@
 window.YeJian.createSync = function ({ state, storage, profiles, view, reading, onSelectBook }) {
-  const { cloudContent, isCloudContent, isLegacyDemoBook, isLegacyDemoDescriptor, contentHash, bookContentHash, bookMetadata, GITHUB_MANIFEST_PATH, GITHUB_BOOKS_BRANCH, READER_BRANCHES, READER_DEFAULTS } = window.YeJian.model;
+  const { cloudContent, isCloudContent, isLegacyDemoBook, isLegacyDemoDescriptor, contentHash, bookContentHash, bookMetadata, cloudBookPath, GITHUB_MANIFEST_PATH, GITHUB_BOOKS_BRANCH, READER_BRANCHES, READER_DEFAULTS } = window.YeJian.model;
   const { mergeTombstones, planBookSync, planLibrarySync, mergeLibraryResults, mergeReaderState, readerChanged, planReaderCleanup, createManifest, manifestChanged, localChanges } = window.YeJian.syncModel;
   const activeBook = () => window.YeJian.model.activeBook(state);
   const cloudDescriptor = (id) => window.YeJian.model.cloudDescriptor(state, id);
@@ -75,7 +75,7 @@ window.YeJian.createSync = function ({ state, storage, profiles, view, reading, 
         view.renderCloudCollection();
         view.setCloudDownloadProgress(id, 0);
       }
-      const contentRead = await client.readGitHubJson(`sync/books/${id}.json`, branch, { onProgress: (progress) => view.setCloudDownloadProgress(id, progress) });
+      const contentRead = await client.readGitHubJson(cloudBookPath(descriptor, id), branch, { onProgress: (progress) => view.setCloudDownloadProgress(id, progress) });
       if (!contentRead) throw new Error(`云端缺少《${descriptor.title}》的书籍文件`);
       const actualHash = await contentHash(contentRead.value);
       if (actualHash !== descriptor.contentHash) {
@@ -175,7 +175,7 @@ window.YeJian.createSync = function ({ state, storage, profiles, view, reading, 
       steps.push(step);
       const { action, local, remote } = step;
       if (action === "merge" || action === "delete") { await new Promise((resolve) => setTimeout(resolve, 0)); continue; }
-      const path = `sync/books/${local.id}.json`;
+      const path = remote?.filePath ? cloudBookPath(remote, local.id) : cloudBookPath(local, local.id);
       let fileSha = remote?.fileSha || null;
       if (action === "download") {
         const read = await client.readGitHubJson(path, GITHUB_BOOKS_BRANCH);
@@ -253,7 +253,7 @@ window.YeJian.createSync = function ({ state, storage, profiles, view, reading, 
       for (const remote of plan.remoteBooks) {
         if (!tombstones.has(remote.id)) continue;
         const id = remote.id;
-        await client.deleteCloudFile(`sync/books/${id}.json`, branch);
+        await client.deleteCloudFile(cloudBookPath(remote, id), branch);
       }
       const remoteReader = await client.readGitHubJson(`sync/readers/${readerId}.json`, readerBranch);
       await syncReader(client, readerId, readerBranch, remoteReader, revision, removedIds);
@@ -269,7 +269,7 @@ window.YeJian.createSync = function ({ state, storage, profiles, view, reading, 
       reading.setTheme(currentReader.settings.theme, false);
       reading.setFontSize(Number(currentReader.settings.fontSize) || 18, false);
       view.renderReaders();
-      const manifest = createManifest(syncedBooks, tombstones, cloudManifest?.updatedAt || 0);
+      const manifest = createManifest(syncedBooks, tombstones, cloudManifest?.updatedAt || 0, cloudManifest?.folders);
       if (manifestChanged(manifest, cloudManifest)) {
         const latestManifestSha = await client.readGitHubFileSha(GITHUB_MANIFEST_PATH, branch);
         if ((latestManifestSha || null) !== (manifestRead?.sha || null)) { syncPending = true; return false; }
@@ -305,8 +305,13 @@ window.YeJian.createSync = function ({ state, storage, profiles, view, reading, 
       if (view.isLibrary()) view.renderCollection();
       if (!automatic) {
         view.closeSettings();
-        view.setView("library");
-        view.renderCollection();
+        if (!view.isReading()) {
+          if (view.isCloud()) view.renderCloudCollection();
+          else {
+            view.setView("library");
+            view.renderCollection();
+          }
+        }
         view.notify("书架已同步到 GitHub");
       }
       return true;
@@ -343,5 +348,50 @@ window.YeJian.createSync = function ({ state, storage, profiles, view, reading, 
     }
   }
 
-  return { run: syncToGitHub, downloadCloudBook, removeCloudBook };
+  async function crawlFanqieUrl(rawInput) {
+    const match = String(rawInput || "").trim().match(/(?:fanqienovel\.com\/page\/|^)(\d+)(?:[/?#]|$)/);
+    if (!match) throw new Error("请输入有效的番茄小说链接或书号（例如 https://fanqienovel.com/page/7676486220452482072）");
+    if (navigator.onLine === false) throw new Error("当前离线，请联网后再抓取");
+    const bookId = match[1];
+    const { repository, token, crawlerRepo } = storage.loadGitHubConfig();
+    if (!token) {
+      view.openSettings();
+      throw new Error("请先在同步设置中连接 GitHub 并填写访问令牌");
+    }
+    if (!/^[^/]+\/[^/]+$/.test(crawlerRepo || "")) {
+      view.openSettings();
+      throw new Error("请先在同步设置中填写「番茄抓取仓库」（如 owner/noveldl）");
+    }
+    const client = window.YeJian.createGithub({ repository: repository || crawlerRepo, token, storage });
+    const dispatchedAt = Date.now();
+    view.setCloudCrawlStatus("正在派发番茄抓取任务…");
+    await client.triggerWorkflow(crawlerRepo, "crawl-fanqie.yml", "main", { book_id: bookId });
+    view.setCloudCrawlStatus("已派发任务，等待 GitHub Actions 执行…");
+    let finishedRun = null;
+    const deadline = Date.now() + 150000;
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      const data = await client.listWorkflowRuns(crawlerRepo, "crawl-fanqie.yml");
+      const run = (data.workflow_runs || []).find((item) => Date.parse(item.created_at) >= dispatchedAt - 15000);
+      if (!run) continue;
+      if (run.status === "completed") { finishedRun = run; break; }
+      view.setCloudCrawlStatus(run.status === "in_progress" ? "正在抓取番茄小说章节…" : "抓取任务排队中…");
+    }
+    if (!finishedRun) {
+      view.setCloudCrawlStatus("抓取任务仍在后台运行，请稍后点击“同步”查看");
+      return false;
+    }
+    if (finishedRun.conclusion !== "success") {
+      view.setCloudCrawlStatus("");
+      throw new Error(`番茄抓取任务失败（${finishedRun.conclusion || "failed"}），请到 GitHub Actions 查看日志`);
+    }
+    view.setCloudCrawlStatus("抓取完成，正在同步书库…");
+    state.activeCloudFolder = "番茄";
+    await syncToGitHub({ automatic: true });
+    view.setCloudCrawlStatus("已同步到「番茄」文件夹");
+    view.notify("番茄小说已抓取并同步到云端");
+    return true;
+  }
+
+  return { run: syncToGitHub, downloadCloudBook, removeCloudBook, crawlFanqieUrl };
 };

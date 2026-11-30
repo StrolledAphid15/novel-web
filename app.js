@@ -1,6 +1,6 @@
 (() => {
   const storage = window.YeJian.createStorage();
-  const state = { books: [], cloudCatalog: { version: 3, updatedAt: 0, books: [], deleted: [] }, activeBookId: "", readers: {}, activeReaderId: storage.loadActiveReader(), fontSize: 18, activeTheme: "paper", libraryRevision: 0, libraryLoaded: false };
+  const state = { books: [], cloudCatalog: { version: 3, updatedAt: 0, books: [], deleted: [] }, activeCloudFolder: null, activeBookId: "", readers: {}, activeReaderId: storage.loadActiveReader(), fontSize: 18, activeTheme: "paper", libraryRevision: 0, libraryLoaded: false };
   const profiles = window.YeJian.createProfiles({ state, storage });
   const view = window.YeJian.createUi({ state, storage, profiles });
   const reading = window.YeJian.createReader({ state, storage, profiles, view });
@@ -50,10 +50,37 @@
       else library.selectBook(id).catch((error) => view.notify(error.message));
     });
     $("#cloud-collection-grid").addEventListener("click", (event) => {
+      const folderButton = event.target.closest("button[data-cloud-folder]");
+      if (folderButton) {
+        state.activeCloudFolder = folderButton.dataset.cloudFolder;
+        $("#cloud-search").value = "";
+        view.renderCloudCollection();
+        return;
+      }
       const button = event.target.closest("button[data-book-id]");
       if (!button) return;
       const operation = button.classList.contains("cloud-book-delete") ? sync.removeCloudBook : sync.downloadCloudBook;
       operation(button.dataset.bookId).catch((error) => view.notify(error.message));
+    });
+    $("#cloud-folder-back").addEventListener("click", () => {
+      state.activeCloudFolder = null;
+      $("#cloud-search").value = "";
+      view.renderCloudCollection();
+    });
+    $("#cloud-crawl-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const input = $("#cloud-crawl-url");
+      const submit = $("#cloud-crawl-submit");
+      submit.disabled = true;
+      try {
+        const synced = await sync.crawlFanqieUrl(input.value);
+        if (synced) input.value = "";
+      } catch (error) {
+        view.setCloudCrawlStatus("");
+        view.notify(error.message);
+      } finally {
+        submit.disabled = false;
+      }
     });
     $("#reader-select").addEventListener("change", (event) => switchReader(event.target.value).catch((error) => view.notify(error.message)));
     $("#rename-reader").addEventListener("click", () => {
@@ -83,6 +110,16 @@
     $("#font-up").addEventListener("click", () => reading.setFontSize(state.fontSize + 1));
     document.querySelectorAll(".theme-swatch").forEach((button) => button.addEventListener("click", () => reading.setTheme(button.dataset.theme)));
     $("#mobile-menu").addEventListener("click", () => $("#sidebar").classList.toggle("open"));
+    $(".main-area").addEventListener("click", (event) => {
+      if (window.innerWidth <= 760 && $("#sidebar").classList.contains("open") && !event.target.closest("#mobile-menu")) {
+        $("#sidebar").classList.remove("open");
+      }
+    });
+    $("#nav-continue").addEventListener("click", () => {
+      if (!state.activeBookId) return;
+      library.selectBook(state.activeBookId).catch((error) => view.notify(error.message));
+      if (window.innerWidth <= 760) $("#sidebar").classList.remove("open");
+    });
     $("#collection-search").addEventListener("input", view.renderCollection);
     $("#cloud-search").addEventListener("input", view.renderCloudCollection);
     $("#collection-import").addEventListener("click", () => $("#file-input").click());

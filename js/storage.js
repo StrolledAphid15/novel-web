@@ -5,6 +5,7 @@ window.YeJian.createStorage = function () {
   const GITHUB_REPO_KEY = "yejian-github-repo";
   const GITHUB_BRANCH_KEY = "yejian-github-branch";
   const GITHUB_TOKEN_KEY = "yejian-github-token";
+  const GITHUB_CRAWLER_REPO_KEY = "yejian-github-crawler-repo";
   const DELETED_BOOKS_KEY = "yejian-deleted-books";
   const SETTINGS_UPDATED_KEY = "yejian-settings-updated-at";
   const ACTIVE_BOOK_KEY = "yejian-active-book-id";
@@ -169,13 +170,19 @@ window.YeJian.createStorage = function () {
   }
 
   function loadGitHubConfig() {
-    return { repository: (localStorage.getItem(GITHUB_REPO_KEY) || "").trim(), token: (localStorage.getItem(GITHUB_TOKEN_KEY) || "").trim(), sourceBranch: (localStorage.getItem(GITHUB_BRANCH_KEY) || "main").trim() };
+    return {
+      repository: (localStorage.getItem(GITHUB_REPO_KEY) || "").trim(),
+      token: (localStorage.getItem(GITHUB_TOKEN_KEY) || "").trim(),
+      sourceBranch: (localStorage.getItem(GITHUB_BRANCH_KEY) || "main").trim(),
+      crawlerRepo: (localStorage.getItem(GITHUB_CRAWLER_REPO_KEY) || "").trim()
+    };
   }
 
-  function saveGitHubConfig({ repository, token, sourceBranch }) {
+  function saveGitHubConfig({ repository, token, sourceBranch, crawlerRepo }) {
     localStorage.setItem(GITHUB_REPO_KEY, repository);
     localStorage.setItem(GITHUB_TOKEN_KEY, token);
     localStorage.setItem(GITHUB_BRANCH_KEY, sourceBranch);
+    if (crawlerRepo !== undefined) localStorage.setItem(GITHUB_CRAWLER_REPO_KEY, crawlerRepo.trim());
   }
 
   function clearGitHubToken(token) {

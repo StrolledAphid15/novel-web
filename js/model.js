@@ -4,6 +4,7 @@ window.YeJian = { model: (() => {
   const READER_BRANCHES = { "reader-a": "sync-reader-a", "reader-b": "sync-reader-b" };
   const DEMO_BOOK_ID = "sample-mist-port";
   const DEMO_TOMBSTONE_AT = 4102444800000;
+  const LOCAL_FOLDER = "本地";
   const READER_DEFAULTS = [{ id: "reader-a", name: "纨絔" }, { id: "reader-b", name: "澪" }];
   const READING_FIELDS = ["progress", "scrollProgress", "cfi", "progressUpdatedAt", "lastOpenedAt"];
 
@@ -39,10 +40,10 @@ window.YeJian = { model: (() => {
     for (const id of [...new Set([...Object.keys(local.books || {}), ...Object.keys(remote.books || {})])].sort()) {
       const a = local.books?.[id];
       const b = remote.books?.[id];
-      const aVersion = a?.contentUpdatedAt || 0;
-      const bVersion = b?.contentUpdatedAt || 0;
-      const chosen = !a || (b && (bVersion > aVersion || (bVersion === aVersion && (b.progressUpdatedAt || 0) > (a.progressUpdatedAt || 0)))) ? b : a;
-      states[id] = { ...chosen, lastOpenedAt: aVersion === bVersion ? Math.max(a?.lastOpenedAt || 0, b?.lastOpenedAt || 0) : chosen.lastOpenedAt || 0 };
+      const aReset = a?.progressResetAt || 0;
+      const bReset = b?.progressResetAt || 0;
+      const chosen = !a || (b && (bReset > aReset || (bReset === aReset && (b.progressUpdatedAt || 0) > (a.progressUpdatedAt || 0)))) ? b : a;
+      states[id] = { ...chosen, lastOpenedAt: aReset === bReset ? Math.max(a?.lastOpenedAt || 0, b?.lastOpenedAt || 0) : chosen.lastOpenedAt || 0 };
     }
     return { id: local.id, name: name.name, nameUpdatedAt: name.nameUpdatedAt || 0, settings: settings.settings, settingsUpdatedAt: settings.settingsUpdatedAt || 0, activeBookId: active.activeBookId || "", activeBookUpdatedAt: active.activeBookUpdatedAt || 0, books: states };
   }
@@ -155,23 +156,62 @@ window.YeJian = { model: (() => {
     return book.contentHash;
   }
 
+  function bookFolder(book) {
+    if (typeof book?.folder === "string" && book.folder.trim()) return book.folder.trim();
+    const match = typeof book?.filePath === "string" ? book.filePath.trim().match(/^sync\/books\/([^/]+)\/[^/]+$/) : null;
+    if (match) {
+      const sub = match[1];
+      if (sub === "qidian") return "起点";
+      if (sub === "fanqie") return "番茄";
+      if (sub === "local") return LOCAL_FOLDER;
+      return sub;
+    }
+    return LOCAL_FOLDER;
+  }
+
+  function cloudBookPath(bookOrId, fallbackId = "") {
+    const raw = typeof bookOrId === "string" ? "" : String(bookOrId?.filePath || "").trim();
+    if (raw && !raw.includes("..") && !raw.startsWith("/")) return raw;
+    const id = typeof bookOrId === "string" ? bookOrId : (bookOrId?.id || fallbackId);
+    return `sync/books/${id}.json`;
+  }
+
   function bookDescriptor(book, contentHash, fileSha) {
     const addedAt = Number(book.addedAt || 0);
     const updatedAt = Number(book.updatedAt || addedAt);
+    const folder = typeof book.folder === "string" ? book.folder.trim() : "";
+    const filePath = typeof book.filePath === "string" ? book.filePath.trim() : "";
+    const progressResetAt = Number(book.progressResetAt || 0);
     return {
       id: book.id, title: book.title, author: book.author || "", format: book.format,
       addedAt, updatedAt,
       metadataUpdatedAt: book.metadataUpdatedAt || addedAt || updatedAt,
       contentUpdatedAt: book.contentUpdatedAt || addedAt || updatedAt,
       chapterCount: book.chapters?.length ?? book.chapterCount ?? 0,
-      contentHash, fileSha
+      contentHash, fileSha,
+      ...(folder ? { folder } : {}),
+      ...(filePath ? { filePath } : {}),
+      ...(progressResetAt ? { progressResetAt } : {})
     };
   }
 
   function mergeDescriptor(local, remote) {
     const metadata = (remote.metadataUpdatedAt || 0) > (local.metadataUpdatedAt || 0) ? remote : local;
-    return { ...local, fileSha: local.fileSha || remote.fileSha || null, title: metadata.title, author: metadata.author, addedAt: Math.min(local.addedAt || local.updatedAt || 0, remote.addedAt || remote.updatedAt || 0), metadataUpdatedAt: metadata.metadataUpdatedAt };
+    const folder = typeof metadata.folder === "string" && metadata.folder.trim() ? metadata.folder.trim() : (local.folder || remote.folder || "");
+    const filePath = typeof metadata.filePath === "string" && metadata.filePath.trim() ? metadata.filePath.trim() : (local.filePath || remote.filePath || "");
+    const progressResetAt = Math.max(Number(local.progressResetAt || 0), Number(remote.progressResetAt || 0));
+    return {
+      ...local,
+      fileSha: local.fileSha || remote.fileSha || null,
+      title: metadata.title,
+      author: metadata.author,
+      addedAt: Math.min(local.addedAt || local.updatedAt || 0, remote.addedAt || remote.updatedAt || 0),
+      metadataUpdatedAt: metadata.metadataUpdatedAt,
+      ...(folder ? { folder } : {}),
+      ...(filePath ? { filePath } : {}),
+      ...(progressResetAt ? { progressResetAt } : {})
+    };
   }
 
-  return { GITHUB_MANIFEST_PATH, GITHUB_BOOKS_BRANCH, READER_BRANCHES, DEMO_BOOK_ID, DEMO_TOMBSTONE_AT, READER_DEFAULTS, READING_FIELDS, emptyReader, normalizeReader, isLegacyDemoBook, isLegacyDemoDescriptor, mergeReader, activeBook, cloudDescriptor, isLocalBook, bookMetadata, normalizeTextChapters, flattenToc, decodeTextFile, splitIntoChapters, encodeBackup, decodeBackup, cloudContent, isCloudContent, contentHash, bookContentHash, bookDescriptor, mergeDescriptor };
+  return { GITHUB_MANIFEST_PATH, GITHUB_BOOKS_BRANCH, READER_BRANCHES, DEMO_BOOK_ID, DEMO_TOMBSTONE_AT, LOCAL_FOLDER, READER_DEFAULTS, READING_FIELDS, emptyReader, normalizeReader, isLegacyDemoBook, isLegacyDemoDescriptor, mergeReader, activeBook, cloudDescriptor, isLocalBook, bookMetadata, normalizeTextChapters, flattenToc, decodeTextFile, splitIntoChapters, encodeBackup, decodeBackup, cloudContent, isCloudContent, contentHash, bookContentHash, bookFolder, cloudBookPath, bookDescriptor, mergeDescriptor };
 })() };

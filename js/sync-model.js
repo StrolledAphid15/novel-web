@@ -42,16 +42,43 @@ window.YeJian.syncModel = (() => {
       } else if (action === "merge") {
         const merged = mergeDescriptor(local, remote);
         books.set(local.id, bookDescriptor(merged, local.contentHash, remote.fileSha || null));
-        localBooks.set(local.id, { ...local, title: merged.title, author: merged.author, metadataUpdatedAt: merged.metadataUpdatedAt });
+        localBooks.set(local.id, {
+          ...local,
+          title: merged.title,
+          author: merged.author,
+          metadataUpdatedAt: merged.metadataUpdatedAt,
+          ...(merged.folder ? { folder: merged.folder } : {}),
+          ...(merged.filePath ? { filePath: merged.filePath } : {}),
+          ...(merged.progressResetAt ? { progressResetAt: merged.progressResetAt } : {})
+        });
       } else {
         const result = results.get(local.id);
         if (action === "download") {
-          const chosen = { ...local, ...result.content, contentHash: result.contentHash, contentUpdatedAt: remote.contentUpdatedAt };
+          const merged = mergeDescriptor(local, remote);
+          const chosen = {
+            ...local,
+            ...result.content,
+            title: merged.title,
+            author: merged.author,
+            metadataUpdatedAt: merged.metadataUpdatedAt,
+            updatedAt: Math.max(local.updatedAt || 0, remote.updatedAt || 0),
+            chapterCount: result.content.chapters?.length ?? remote.chapterCount ?? local.chapterCount ?? 0,
+            contentHash: result.contentHash,
+            contentUpdatedAt: remote.contentUpdatedAt,
+            ...(merged.folder ? { folder: merged.folder } : {}),
+            ...(merged.filePath ? { filePath: merged.filePath } : {}),
+            ...(merged.progressResetAt ? { progressResetAt: merged.progressResetAt } : {})
+          };
           delete chosen.locations;
           localBooks.set(local.id, chosen);
           books.set(local.id, { ...remote, contentHash: result.contentHash, fileSha: result.fileSha });
         } else {
-          books.set(local.id, bookDescriptor(local, local.contentHash, result.fileSha));
+          const source = {
+            ...(remote?.folder && !local.folder ? { folder: remote.folder } : {}),
+            ...(remote?.filePath && !local.filePath ? { filePath: remote.filePath } : {}),
+            ...local
+          };
+          books.set(local.id, bookDescriptor(source, local.contentHash, result.fileSha));
         }
       }
     }
@@ -81,8 +108,15 @@ window.YeJian.syncModel = (() => {
     return { reader: mergeReaderState(merged, null, removedIds), changed: [...removedIds].some((id) => Object.hasOwn(merged.books, id)) };
   }
 
-  function createManifest(books, tombstones, updatedAt = 0) {
-    return { version: 3, updatedAt, books: books.map((book) => bookDescriptor(book, book.contentHash, book.fileSha)), deleted: [...tombstones].map(([id, deletedAt]) => ({ id, deletedAt })) };
+  function createManifest(books, tombstones, updatedAt = 0, folders = []) {
+    const cleanFolders = Array.isArray(folders) ? [...new Set(folders.map((name) => String(name || "").trim()).filter(Boolean))] : [];
+    return {
+      version: 3,
+      updatedAt,
+      ...(cleanFolders.length ? { folders: cleanFolders } : {}),
+      books: books.map((book) => bookDescriptor(book, book.contentHash, book.fileSha)),
+      deleted: [...tombstones].map(([id, deletedAt]) => ({ id, deletedAt }))
+    };
   }
 
   function manifestChanged(manifest, remote) {

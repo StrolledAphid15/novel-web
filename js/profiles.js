@@ -38,12 +38,18 @@ window.YeJian.createProfiles = function ({ state, storage }) {
   function readingState(book, readerId = state.activeReaderId) {
     if (!book) return {};
     const progressState = state.readers[readerId].books[book.id];
-    if (!progressState || (progressState.contentUpdatedAt || 0) < (book.contentUpdatedAt || book.addedAt || 0)) return {};
+    const resetAt = book.progressResetAt || 0;
+    if (!progressState || (resetAt && (progressState.progressResetAt || progressState.contentUpdatedAt || 0) < resetAt)) return {};
     return progressState;
   }
 
   function updateReadingState(book, changes, { defer = false } = {}) {
-    state.readers[state.activeReaderId].books[book.id] = { ...readingState(book), ...changes, contentUpdatedAt: book.contentUpdatedAt || book.addedAt || 0 };
+    state.readers[state.activeReaderId].books[book.id] = {
+      ...readingState(book),
+      ...changes,
+      contentUpdatedAt: book.contentUpdatedAt || book.addedAt || 0,
+      ...(book.progressResetAt ? { progressResetAt: book.progressResetAt } : {})
+    };
     progressDirty = true;
     if (!defer) saveReaders();
     else if (saveTimer === null) saveTimer = setTimeout(() => { saveTimer = null; flushReadingState(); }, 500);

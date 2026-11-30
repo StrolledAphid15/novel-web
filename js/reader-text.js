@@ -35,6 +35,7 @@ window.YeJian.createTextReader = function ({ state, profiles, view }) {
       $("#chapter-subtitle").textContent = $("#chapter-reading-time").textContent = $("#chapter-counter").textContent = "";
       $("#chapter-content").textContent = "这本书没有可显示的正文，请重新导入原文件；从云端下载的书可以先移出设备再重新下载。";
       $("#prev-chapter").disabled = $("#next-chapter").disabled = true;
+      $("#end-prev-chapter").disabled = $("#end-next-chapter").disabled = true;
       $("#chapter-select").replaceChildren();
       $("#progress-fill").style.width = "0%";
       $("#progress-percent").textContent = "";
@@ -60,6 +61,8 @@ window.YeJian.createTextReader = function ({ state, profiles, view }) {
     $("#chapter-select").value = String(activeChapter);
     $("#prev-chapter").disabled = activeChapter === 0;
     $("#next-chapter").disabled = activeChapter === chapters.length - 1;
+    $("#end-prev-chapter").disabled = activeChapter === 0;
+    $("#end-next-chapter").disabled = activeChapter === chapters.length - 1;
     $("#progress-fill").style.width = `${((activeChapter + 1) / chapters.length) * 100}%`;
     $("#progress-percent").textContent = `${Math.round(((activeChapter + 1) / chapters.length) * 100)}%`;
     $("#progress-chapter").textContent = `第 ${activeChapter + 1} 章 · ${chapter.title.replace(/^第.{1,8}章[　 ]*/, "")}`;

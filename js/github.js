@@ -195,5 +195,39 @@ window.YeJian.createGithub = function ({ repository, token, storage }) {
     }
   }
 
-  return { ensureGitHubBranch, readGitHubJson, writeGitHubJson, deleteGitHubFile, readGitHubFileSha, putCloudFile, deleteCloudFile };
+  async function triggerWorkflow(targetRepository, workflowFile, ref = "main", inputs = {}) {
+    const [owner, name] = targetRepository.split("/");
+    const response = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/actions/workflows/${encodeURIComponent(workflowFile)}/dispatches`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ ref, inputs })
+    });
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error(`触发 GitHub Actions 失败 (${response.status})${detail ? `：${detail.slice(0, 180)}` : ""}`);
+    }
+  }
+
+  async function listWorkflowRuns(targetRepository, workflowFile) {
+    const [owner, name] = targetRepository.split("/");
+    const response = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/actions/workflows/${encodeURIComponent(workflowFile)}/runs?event=workflow_dispatch&per_page=5`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28"
+      }
+    });
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error(`查询抓取任务状态失败 (${response.status})${detail ? `：${detail.slice(0, 180)}` : ""}`);
+    }
+    return response.json();
+  }
+
+  return { ensureGitHubBranch, readGitHubJson, writeGitHubJson, deleteGitHubFile, readGitHubFileSha, putCloudFile, deleteCloudFile, triggerWorkflow, listWorkflowRuns };
 };

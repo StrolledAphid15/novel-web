@@ -192,6 +192,20 @@ window.YeJian.createReader = function ({ state, storage, profiles, view }) {
     });
     $("#prev-chapter").addEventListener("click", () => moveChapter(-1).catch((error) => view.notify(error.message)));
     $("#next-chapter").addEventListener("click", () => moveChapter(1).catch((error) => view.notify(error.message)));
+    $("#end-prev-chapter").addEventListener("click", () => moveChapter(-1).catch((error) => view.notify(error.message)));
+    $("#end-next-chapter").addEventListener("click", () => moveChapter(1).catch((error) => view.notify(error.message)));
+    document.addEventListener("keydown", (event) => {
+      if ($(".reader-stage").hidden || document.querySelector("dialog[open]")) return;
+      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (event.target?.closest?.("input, textarea, select")) return;
+      if (event.key === "ArrowLeft" && !$("#prev-chapter").disabled) {
+        event.preventDefault();
+        moveChapter(-1).catch((error) => view.notify(error.message));
+      } else if (event.key === "ArrowRight" && !$("#next-chapter").disabled) {
+        event.preventDefault();
+        moveChapter(1).catch((error) => view.notify(error.message));
+      }
+    });
     $("#reader-scroll").addEventListener("scroll", () => saveProgress({ defer: true }), { passive: true });
     bindChapterGestures($("#reader-scroll"));
   }

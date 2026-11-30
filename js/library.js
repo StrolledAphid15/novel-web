@@ -1,5 +1,5 @@
 window.YeJian.createLibrary = function ({ state, storage, profiles, view, reading, onReaderChanged }) {
-  const { emptyReader, decodeTextFile, splitIntoChapters, encodeBackup, decodeBackup, isCloudContent, READER_DEFAULTS } = window.YeJian.model;
+  const { emptyReader, decodeTextFile, splitIntoChapters, encodeBackup, decodeBackup, isCloudContent, LOCAL_FOLDER, READER_DEFAULTS } = window.YeJian.model;
   const saveReaders = () => profiles.saveReaders();
   const $ = (selector) => document.querySelector(selector);
 
@@ -61,9 +61,9 @@ window.YeJian.createLibrary = function ({ state, storage, profiles, view, readin
         reading.close();
         view.setView("library");
       }
-      Object.assign(book, replacement, { contentUpdatedAt: book.updatedAt });
+      Object.assign(book, replacement, { contentUpdatedAt: book.updatedAt, progressResetAt: book.updatedAt });
       for (const reader of Object.values(state.readers)) {
-        reader.books[id] = { progress: 0, scrollProgress: 0, cfi: "", progressUpdatedAt: book.updatedAt, lastOpenedAt: 0, contentUpdatedAt: book.contentUpdatedAt };
+        reader.books[id] = { progress: 0, scrollProgress: 0, cfi: "", progressUpdatedAt: book.updatedAt, lastOpenedAt: 0, contentUpdatedAt: book.contentUpdatedAt, progressResetAt: book.progressResetAt };
       }
       saveReaders();
       delete book.contentHash;
@@ -90,14 +90,14 @@ window.YeJian.createLibrary = function ({ state, storage, profiles, view, readin
       const id = crypto.randomUUID();
       if (/\.epub$/i.test(file.name)) {
         const data = await file.arrayBuffer();
-        const book = { id, title, author: "", format: "epub", data, addedAt: Date.now(), updatedAt: Date.now(), contentUpdatedAt: Date.now() };
+        const book = { id, title, author: "", format: "epub", folder: LOCAL_FOLDER, data, addedAt: Date.now(), updatedAt: Date.now(), contentUpdatedAt: Date.now() };
         await storage.saveBook(book);
         state.activeBookId = id;
         continue;
       }
       const content = decodeTextFile(await file.arrayBuffer());
       const chapters = await splitIntoChapters(content);
-      await storage.saveBook({ id, title, author: "", format: "text", chapters, addedAt: Date.now(), updatedAt: Date.now(), contentUpdatedAt: Date.now() });
+      await storage.saveBook({ id, title, author: "", format: "text", folder: LOCAL_FOLDER, chapters, addedAt: Date.now(), updatedAt: Date.now(), contentUpdatedAt: Date.now() });
       state.activeBookId = id;
     }
     state.books = await storage.allBooks();

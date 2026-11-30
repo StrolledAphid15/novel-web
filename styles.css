@@ -37,23 +37,11 @@ button { cursor: pointer; }
 .nav-item.active { background: #e5e9e3; color: #345342; }
 .nav-icon { width: 18px; font-size: 16px; text-align: center; }
 .nav-count { margin-left: auto; color: #92958c; font: 12px "DM Mono", monospace; }
-.shelf-heading { display: flex; align-items: center; justify-content: space-between; margin-top: 24px; }
-.shelf-heading .side-label { margin: 0 0 9px; }
 .sidebar-import { margin-top: 24px; }
 .sidebar-import .outline-button { width: 100%; padding: 8px 10px; font-size: 11px; }
 .icon-button { display: grid; width: 34px; height: 34px; place-items: center; border: 0; border-radius: 5px; background: transparent; color: #777a72; font-size: 20px; }
 .icon-button:hover, .tool-button:hover, .chapter-arrow:hover { background: #edeee9; color: #345342; }
 .icon-button.small { width: 26px; height: 26px; font-size: 17px; }
-.book-list { min-height: 0; max-height: 45vh; flex: 0 1 auto; display: grid; align-content: start; gap: 3px; overflow: auto; }
-.book-list:empty { display: none; }
-.book-row { display: flex; min-width: 0; align-items: center; gap: 10px; padding: 8px; border: 0; border-radius: 5px; background: transparent; color: #62665e; font-size: 12px; text-align: left; }
-.book-row:hover, .book-row.active { background: #e8ebe5; color: #364d40; }
-.book-mini-cover { display: grid; width: 29px; height: 38px; flex: none; place-items: center; border-radius: 2px; background: #dce3d9; color: #526958; font: 500 15px "Noto Serif SC", serif; }
-.book-row:nth-child(3n) .book-mini-cover { background: #e7ddd2; color: #856e57; }
-.book-row:nth-child(3n + 1) .book-mini-cover { background: #dbe4e4; color: #58716c; }
-.book-row-copy { min-width: 0; }
-.book-row-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.book-row-author { margin-top: 4px; color: #999b93; font-size: 10px; }
 .sidebar-bottom { display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 13px 4px 2px; border-top: 1px solid #e4e6e0; color: #8a8d84; font-size: 10px; }
 .sync-dot, .reading-indicator { width: 6px; height: 6px; flex: none; border-radius: 50%; background: #76a17f; }
 
@@ -102,6 +90,15 @@ button { cursor: pointer; }
 .cloud-book-status { margin-top: 12px; color: #78917b; font-size: 10px; }
 .cloud-card .collection-progress { margin-top: 9px; }
 .cloud-card .cloud-book-delete { color: #9a766c; }
+.cloud-folder-cover { position: relative; background: #e6ebe3; color: #476b5c; box-shadow: inset 0 -4px #476b5c14; }
+.cloud-folder-cover::before { content: ""; position: absolute; top: -4px; left: 0; width: 28px; height: 6px; border-radius: 3px 3px 0 0; background: inherit; }
+.cloud-folder-card:nth-child(even) .cloud-folder-cover { background: #e8e1d7; color: #7d6751; box-shadow: inset 0 -4px #7d675114; }
+.cloud-folder-card .collection-author { margin-top: 7px; }
+.cloud-folder-card .cloud-book-status { margin-top: 14px; }
+.cloud-crawl-bar { display: flex; flex-wrap: wrap; max-width: 1040px; align-items: center; gap: 10px; margin: 0 auto 18px; }
+.cloud-crawl-bar[hidden] { display: none; }
+.cloud-crawl-input { flex: 1 1 280px; width: auto; min-width: 0; }
+.cloud-crawl-status { color: #78917b; font-size: 11px; }
 .cloud-download-overlay { position: absolute; inset: 0; display: grid; place-items: center; border-radius: inherit; background: #2f383280; }
 .cloud-download-overlay[hidden] { display: none; }
 .download-ring { display: grid; width: 43px; height: 43px; place-items: center; border-radius: 50%; background: conic-gradient(#fff var(--download-progress, 25%), #ffffff66 0); color: #fff; font: 10px "DM Mono", monospace; transform: rotate(-45deg); }
@@ -143,6 +140,10 @@ button { cursor: pointer; }
 .prose p { margin: 0 0 16px; text-indent: 2em; }
 .prose p:first-child { text-indent: 0; }
 .chapter-end { margin: 37px 0 30px; color: var(--reader-muted); font: 11px "DM Mono", monospace; text-align: center; }
+.chapter-end-actions { display: flex; justify-content: center; gap: 12px; margin-top: 18px; }
+.chapter-end-actions .outline-button { border-color: var(--reader-rule); background: transparent; color: var(--reader-ink); }
+.chapter-end-actions .outline-button:hover:not(:disabled) { background: var(--reader-rule); }
+.chapter-end-actions .outline-button:disabled { cursor: default; opacity: .35; }
 .chapter-arrow { display: grid; width: 28px; height: 28px; flex: none; place-items: center; border: 1px solid var(--reader-rule); border-radius: 4px; background: transparent; color: var(--reader-muted); font-size: 15px; }
 .chapter-arrow:disabled { cursor: default; opacity: .35; }
 .reader-footer { flex: none; padding: 0 max(calc((100% - 614px) / 2), 36px) 20px; background: var(--reader-bg); color: var(--reader-muted); }
@@ -159,14 +160,15 @@ button { cursor: pointer; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .toast { position: fixed; z-index: 5; bottom: 28px; left: 50%; padding: 10px 16px; transform: translate(-50%, 12px); border-radius: 5px; background: #303630; color: white; font-size: 12px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
 .toast.visible { transform: translate(-50%, 0); opacity: 1; }
-.settings-dialog { --line: var(--reader-rule); --dialog-field-bg: #fff; --dialog-hover-bg: #f3f4f0; --dialog-danger: #9a766c; width: min(520px, calc(100% - 30px)); padding: 0; border: 1px solid var(--line); border-radius: 7px; background: var(--reader-bg); color: var(--reader-ink); color-scheme: light; box-shadow: 0 22px 70px #30363025; }
+.settings-dialog { --line: var(--reader-rule); --dialog-field-bg: #fff; --dialog-hover-bg: #f3f4f0; --dialog-danger: #9a766c; width: min(520px, calc(100% - 30px)); max-height: min(88vh, 780px); padding: 0; border: 1px solid var(--line); border-radius: 7px; background: var(--reader-bg); color: var(--reader-ink); color-scheme: light; box-shadow: 0 22px 70px #30363025; }
+.settings-dialog[open] { display: flex; flex-direction: column; }
 .settings-dialog.theme-warm { --dialog-field-bg: #f9f6ee; --dialog-hover-bg: #ebe5d9; }
 .settings-dialog.theme-night { --dialog-field-bg: #2c322e; --dialog-hover-bg: #343d36; --dialog-danger: #d5a69a; color-scheme: dark; }
 .settings-dialog::backdrop { background: #20251f63; backdrop-filter: blur(2px); }
-.dialog-head { display: flex; align-items: center; justify-content: space-between; padding: 23px 25px 17px; border-bottom: 1px solid var(--line); }
+.dialog-head { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 23px 25px 17px; border-bottom: 1px solid var(--line); }
 .dialog-head h2 { margin: 4px 0 0; font-size: 18px; font-weight: 500; }
 .dialog-eyebrow { color: var(--reader-muted); font-size: 10px; }
-.dialog-body { padding: 0 25px; }
+.dialog-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 25px; }
 .settings-section { padding: 18px 0; border-bottom: 1px solid var(--line); }
 .settings-section.final-section { border: 0; }
 .settings-section-title { font-size: 12px; font-weight: 600; }
@@ -181,13 +183,13 @@ button { cursor: pointer; }
 .text-field::placeholder { color: var(--reader-muted); opacity: 1; }
 .field-help { margin-top: 8px; color: var(--reader-muted); font-size: 10px; line-height: 1.7; }
 .sync-feedback { color: var(--reader-muted); font-size: 10px; }
-.dialog-footer { display: flex; align-items: center; justify-content: space-between; padding: 12px 25px; border-top: 1px solid var(--line); color: var(--reader-muted); font-size: 10px; }
+.dialog-footer { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 12px 25px; border-top: 1px solid var(--line); color: var(--reader-muted); font-size: 10px; }
 .text-button { border: 0; background: transparent; color: #9a766c; font-size: 10px; }
 .settings-dialog .outline-button { border-color: var(--line); background: var(--dialog-field-bg); color: var(--reader-ink); }
 .settings-dialog .icon-button { color: var(--reader-muted); }
 .settings-dialog .outline-button:hover, .settings-dialog .icon-button:hover { background: var(--dialog-hover-bg); color: var(--reader-ink); }
 .settings-dialog .text-button { color: var(--dialog-danger); }
-.edit-book-form { margin: 0; }
+.edit-book-form { display: flex; flex: 1; min-height: 0; flex-direction: column; margin: 0; }
 .edit-book-dialog .dialog-body { padding-bottom: 20px; }
 .edit-book-dialog .dialog-footer { justify-content: flex-end; gap: 9px; }
 .file-field { height: auto; padding: 8px; }
