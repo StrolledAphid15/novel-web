@@ -197,6 +197,11 @@ button { cursor: pointer; }
 .settings-field .field-label { margin: 0; font-size: 11px; font-weight: 500; }
 .settings-field .text-field { height: 38px; padding: 0 12px; border-radius: 7px; font-size: 12px; transition: border-color .15s, background .15s; }
 .settings-field .text-field:focus { border-color: #5b806d; background: var(--dialog-card-bg); outline: none; }
+.reader-switcher { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--dialog-field-bg); }
+.reader-switch-btn { height: 34px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--reader-muted); font-size: 12px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: background .15s, color .15s, box-shadow .15s; }
+.reader-switch-btn:hover:not(:disabled) { color: var(--reader-ink); background: var(--dialog-hover-bg); }
+.reader-switch-btn.active { background: #476b5c; color: #fff; box-shadow: 0 1px 3px #20282224; }
+.reader-switch-btn:disabled { cursor: default; opacity: .65; }
 .settings-subpage-actions { display: flex; flex-direction: column; gap: 8px; }
 .settings-submit-btn { width: 100%; height: 40px; border-radius: 8px; font-size: 13px; font-weight: 500; }
 .settings-section { padding: 18px 0; border-bottom: 1px solid var(--line); }

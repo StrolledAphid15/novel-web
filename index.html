@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!-- 外部字体不阻塞首屏：先以 media="print" 挂起，加载完成后再启用；连不上时直接使用系统字体。 -->
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;450;500;600;700&family=Noto+Serif+SC:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <link rel="stylesheet" href="./styles.css?v=1.10.9" />
+    <link rel="stylesheet" href="./styles.css?v=1.10.10" />
     <!-- EPUB 依赖随应用离线缓存，只在打开 EPUB 时按需加载。 -->
   </head>
   <body>
@@ -33,7 +33,7 @@
       <main class="main-area">
         <header class="topbar">
           <div class="breadcrumbs"><button class="mobile-menu icon-button" id="mobile-menu" aria-label="打开导航">☰</button><span id="view-title">我的书架</span><span class="crumb-divider">/</span><span class="crumb-current" id="crumb-title">共用书库</span></div>
-          <div class="top-actions"><label class="reader-picker"><span class="sr-only">当前读者</span><select id="reader-select" aria-label="当前读者"><option value="reader-a">纨絔</option><option value="reader-b">澪</option></select></label><button class="subtle-button" id="sync-open"><span class="sync-icon">⟳</span><span class="sync-label">同步</span></button></div>
+          <div class="top-actions"><button class="subtle-button" id="sync-open"><span class="sync-icon">⟳</span><span class="sync-label">同步</span></button></div>
         </header>
 
         <section class="collection-view" id="collection-view" hidden>
@@ -173,6 +173,10 @@
         <div class="settings-page" data-settings-page="reader" hidden>
           <div class="settings-form-card">
             <div class="settings-field">
+              <span class="field-label">当前读者</span>
+              <div class="reader-switcher" id="reader-switcher" role="group" aria-label="切换读者"></div>
+            </div>
+            <div class="settings-field">
               <label class="field-label" for="reader-name">当前读者名字</label>
               <input class="text-field" id="reader-name" maxlength="20" placeholder="输入读者名字" autocomplete="off" />
             </div>
@@ -182,7 +186,7 @@
           </div>
         </div>
       </div>
-      <div class="dialog-footer"><span>页间 · 版本 1.10.9</span><button class="text-button" id="clear-library">移出本机书籍</button></div>
+      <div class="dialog-footer"><span>页间 · 版本 1.10.10</span><button class="text-button" id="clear-library">移出本机书籍</button></div>
     </dialog>
 
     <dialog class="settings-dialog edit-book-dialog" id="edit-book-dialog">
@@ -202,7 +206,7 @@
     <script src="./js/model.js?v=1.10.7" defer></script>
     <script src="./js/storage.js?v=1.10.6" defer></script>
     <script src="./js/profiles.js?v=1.10.5" defer></script>
-    <script src="./js/ui.js?v=1.10.9" defer></script>
+    <script src="./js/ui.js?v=1.10.10" defer></script>
     <script src="./js/reader-text.js?v=1.10.7" defer></script>
     <script src="./js/reader-epub.js?v=1.10.4" defer></script>
     <script src="./js/reader.js?v=1.10.7" defer></script>
@@ -210,6 +214,6 @@
     <script src="./js/sync-model.js?v=1.10.5" defer></script>
     <script src="./js/sync.js?v=1.10.13" defer></script>
     <script src="./js/library.js?v=1.10.6" defer></script>
-    <script src="./app.js?v=1.10.12" defer></script>
+    <script src="./app.js?v=1.10.13" defer></script>
   </body>
 </html>

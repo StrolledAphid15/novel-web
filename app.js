@@ -22,7 +22,10 @@
   async function switchReader(id) {
     if (switchingReader || id === state.activeReaderId || !state.readers[id]) return;
     switchingReader = true;
-    $("#reader-select").disabled = true;
+    const setSwitchDisabled = (disabled) => {
+      document.querySelectorAll("#reader-switcher .reader-switch-btn").forEach((btn) => { btn.disabled = disabled; });
+    };
+    setSwitchDisabled(true);
     try {
       await reading.saveProgress();
       reading.close();
@@ -36,7 +39,7 @@
       view.notify(`已切换到${state.readers[id].name}`);
     } finally {
       switchingReader = false;
-      $("#reader-select").disabled = false;
+      setSwitchDisabled(false);
     }
   }
 
@@ -96,7 +99,11 @@
         setCloudCrawlBusy(false);
       }
     });
-    $("#reader-select").addEventListener("change", (event) => switchReader(event.target.value).catch((error) => view.notify(error.message)));
+    $("#reader-switcher").addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-reader-id]");
+      if (!button) return;
+      switchReader(button.dataset.readerId).catch((error) => view.notify(error.message));
+    });
     $("#rename-reader").addEventListener("click", () => {
       const name = $("#reader-name").value.trim();
       if (!name) { view.notify("读者名字不能为空"); return; }

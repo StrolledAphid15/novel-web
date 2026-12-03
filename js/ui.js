@@ -17,7 +17,13 @@ window.YeJian.createUi = function ({ state, storage, profiles }) {
   }
 
   function renderReaders() {
-    $("#reader-select").innerHTML = READER_DEFAULTS.map(({ id }) => `<option value="${id}" ${id === state.activeReaderId ? "selected" : ""}>${safeText(state.readers[id].name)}</option>`).join("");
+    const switcher = $("#reader-switcher");
+    if (switcher) {
+      switcher.innerHTML = READER_DEFAULTS.map(({ id }) => {
+        const active = id === state.activeReaderId;
+        return `<button class="reader-switch-btn${active ? " active" : ""}" type="button" data-reader-id="${safeText(id)}" aria-pressed="${active ? "true" : "false"}">${safeText(state.readers[id].name)}</button>`;
+      }).join("");
+    }
     $("#reader-name").value = state.readers[state.activeReaderId].name;
     $("#collection-eyebrow").textContent = `${state.readers[state.activeReaderId].name} · 共用书库`;
     const readerSummary = $("#settings-reader-summary");
