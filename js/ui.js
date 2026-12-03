@@ -20,6 +20,8 @@ window.YeJian.createUi = function ({ state, storage, profiles }) {
     $("#reader-select").innerHTML = READER_DEFAULTS.map(({ id }) => `<option value="${id}" ${id === state.activeReaderId ? "selected" : ""}>${safeText(state.readers[id].name)}</option>`).join("");
     $("#reader-name").value = state.readers[state.activeReaderId].name;
     $("#collection-eyebrow").textContent = `${state.readers[state.activeReaderId].name} · 共用书库`;
+    const readerSummary = $("#settings-reader-summary");
+    if (readerSummary) readerSummary.textContent = state.readers[state.activeReaderId].name;
   }
 
   function renderShelf() {
@@ -179,13 +181,46 @@ window.YeJian.createUi = function ({ state, storage, profiles }) {
     overlay.querySelector(".download-ring span").textContent = percent == null ? "…" : `${percent}%`;
   }
 
-  function openSettings() {
+  const SETTINGS_PAGES = {
+    root: { eyebrow: "偏好设置", title: "阅读与同步" },
+    github: { eyebrow: "阅读与同步", title: "GitHub 配置" },
+    reader: { eyebrow: "阅读与同步", title: "读者档案" }
+  };
+
+  function setSettingsPage(page = "root") {
+    const target = SETTINGS_PAGES[page] ? page : "root";
+    const meta = SETTINGS_PAGES[target];
+    $("#settings-dialog").dataset.page = target;
+    $("#settings-eyebrow").textContent = meta.eyebrow;
+    $("#settings-title").textContent = meta.title;
+    $("#settings-back").hidden = target === "root";
+    document.querySelectorAll("[data-settings-page]").forEach((panel) => {
+      panel.hidden = panel.dataset.settingsPage !== target;
+    });
+  }
+
+  function updateSettingsSummary() {
+    const { repository, token } = storage.loadGitHubConfig();
+    const repoSummary = $("#settings-github-summary");
+    if (repoSummary) repoSummary.textContent = repository || "未配置";
+    const syncDot = $("#settings-sync-dot");
+    if (syncDot) syncDot.classList.toggle("connected", Boolean(repository && token));
+    const readerSummary = $("#settings-reader-summary");
+    if (readerSummary && state.readers[state.activeReaderId]) {
+      readerSummary.textContent = state.readers[state.activeReaderId].name;
+    }
+  }
+
+  function openSettings(page = "root") {
     renderReaders();
-    $("#github-repository").value = storage.loadGitHubConfig().repository;
-    $("#github-branch").value = storage.loadGitHubConfig().sourceBranch;
-    $("#github-token").value = storage.loadGitHubConfig().token;
-    $("#github-crawler-repo").value = storage.loadGitHubConfig().crawlerRepo;
-    $("#settings-dialog").showModal();
+    const config = storage.loadGitHubConfig();
+    $("#github-repository").value = config.repository;
+    $("#github-branch").value = config.sourceBranch;
+    $("#github-token").value = config.token;
+    $("#github-crawler-repo").value = config.crawlerRepo;
+    updateSettingsSummary();
+    setSettingsPage(typeof page === "string" ? page : "root");
+    if (!$("#settings-dialog").open) $("#settings-dialog").showModal();
   }
 
   function readGitHubConfig() {
@@ -206,5 +241,5 @@ window.YeJian.createUi = function ({ state, storage, profiles }) {
   function closeSettings() { $("#settings-dialog").close(); }
   function closeBookEditor() { $("#edit-book-dialog").close(); }
 
-  return { notify, safeText, renderReaders, renderShelf, renderCollection, renderCloudCollection, openBookEditor, setView, setCloudDownloadProgress, openSettings, readGitHubConfig, setSyncFeedback, setCloudCrawlStatus, setLocalStatus, isReading, isLibrary, isCloud, closeSettings, closeBookEditor };
+  return { notify, safeText, renderReaders, renderShelf, renderCollection, renderCloudCollection, openBookEditor, setView, setCloudDownloadProgress, openSettings, setSettingsPage, updateSettingsSummary, readGitHubConfig, setSyncFeedback, setCloudCrawlStatus, setLocalStatus, isReading, isLibrary, isCloud, closeSettings, closeBookEditor };
 };

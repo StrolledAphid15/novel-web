@@ -67,11 +67,14 @@
       $("#cloud-search").value = "";
       view.renderCloudCollection();
     });
+    const setCloudCrawlBusy = (busy) => {
+      $("#cloud-crawl-submit").disabled = busy;
+      $("#cloud-check-updates").disabled = busy;
+    };
     $("#cloud-crawl-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const input = $("#cloud-crawl-url");
-      const submit = $("#cloud-crawl-submit");
-      submit.disabled = true;
+      setCloudCrawlBusy(true);
       try {
         const synced = await sync.crawlFanqieUrl(input.value);
         if (synced) input.value = "";
@@ -79,7 +82,18 @@
         view.setCloudCrawlStatus("");
         view.notify(error.message);
       } finally {
-        submit.disabled = false;
+        setCloudCrawlBusy(false);
+      }
+    });
+    $("#cloud-check-updates").addEventListener("click", async () => {
+      setCloudCrawlBusy(true);
+      try {
+        await sync.checkFanqieUpdates();
+      } catch (error) {
+        view.setCloudCrawlStatus("");
+        view.notify(error.message);
+      } finally {
+        setCloudCrawlBusy(false);
       }
     });
     $("#reader-select").addEventListener("change", (event) => switchReader(event.target.value).catch((error) => view.notify(error.message)));
@@ -104,11 +118,17 @@
     $("#import-books").addEventListener("click", () => $("#file-input").click());
     $("#export-backup").addEventListener("click", () => library.downloadBackup().catch((error) => view.notify(error.message)));
     $("#import-backup").addEventListener("click", () => $("#backup-input").click());
-    $("#sync-open").addEventListener("click", view.openSettings);
+    $("#sync-open").addEventListener("click", () => view.openSettings("root"));
+    $("#settings-back").addEventListener("click", () => view.setSettingsPage("root"));
+    document.querySelectorAll("[data-settings-target]").forEach((button) => {
+      button.addEventListener("click", () => view.setSettingsPage(button.dataset.settingsTarget));
+    });
     $("#github-crawler-repo").addEventListener("change", () => {
       storage.saveGitHubConfig({ ...storage.loadGitHubConfig(), crawlerRepo: view.readGitHubConfig().crawlerRepo });
+      view.updateSettingsSummary();
     });
     $("#github-sync").addEventListener("click", () => sync.run());
+    $("#github-sync-quick").addEventListener("click", () => sync.run());
     $("#font-down").addEventListener("click", () => reading.setFontSize(state.fontSize - 1));
     $("#font-up").addEventListener("click", () => reading.setFontSize(state.fontSize + 1));
     document.querySelectorAll(".theme-swatch").forEach((button) => button.addEventListener("click", () => reading.setTheme(button.dataset.theme)));

@@ -206,11 +206,17 @@ window.YeJian.createSync = function ({ state, storage, profiles, view, reading, 
     const readerId = state.activeReaderId;
     const readerBranch = READER_BRANCHES[readerId];
     if (!repository || !token) {
-      if (!automatic) view.notify("请填写 GitHub 仓库和访问令牌");
+      if (!automatic) {
+        view.setSettingsPage?.("github");
+        view.notify("请填写 GitHub 仓库和访问令牌");
+      }
       return false;
     }
     if (!/^[^/]+\/[^/]+$/.test(repository)) {
-      if (!automatic) view.notify("仓库格式应为 owner/repository");
+      if (!automatic) {
+        view.setSettingsPage?.("github");
+        view.notify("仓库格式应为 owner/repository");
+      }
       return false;
     }
     if (navigator.onLine === false) {
@@ -229,6 +235,7 @@ window.YeJian.createSync = function ({ state, storage, profiles, view, reading, 
     syncLockTimer = setInterval(refreshSyncLock, 5000);
     const runId = ++syncRunId;
     storage.saveGitHubConfig({ repository, token, sourceBranch, crawlerRepo });
+    view.updateSettingsSummary?.();
     view.setSyncFeedback(automatic ? "正在自动同步…" : "正在连接 GitHub…");
     try {
       await reading.saveProgress();
@@ -358,43 +365,68 @@ window.YeJian.createSync = function ({ state, storage, profiles, view, reading, 
     return text.replace(/^《|》$/g, "").trim();
   }
 
-  async function crawlFanqieUrl(rawInput) {
-    const target = parseFanqieInput(rawInput);
-    if (!target) throw new Error("请输入番茄书名、分享链接或数字书号");
-    if (navigator.onLine === false) throw new Error("当前离线，请联网后再抓取");
-    const bookId = target;
+  async function dispatchAndWaitCrawler({
+    workflowFile,
+    inputs = {},
+    dispatchText,
+    waitingText,
+    inProgressText,
+    queuedText,
+    timeoutText,
+    failLabel,
+    timeoutMs = 240000
+  }) {
+    if (navigator.onLine === false) throw new Error("当前离线，请联网后再操作");
     const { repository, token, crawlerRepo } = storage.loadGitHubConfig();
     if (!token) {
-      view.openSettings();
+      view.openSettings("github");
       throw new Error("请先在同步设置中连接 GitHub 并填写访问令牌");
     }
     if (!/^[^/]+\/[^/]+$/.test(crawlerRepo || "")) {
-      view.openSettings();
+      view.openSettings("github");
       throw new Error("请先在同步设置中填写「番茄抓取仓库」（如 owner/noveldl）");
     }
     const client = window.YeJian.createGithub({ repository: repository || crawlerRepo, token, storage });
     const dispatchedAt = Date.now();
-    view.setCloudCrawlStatus("正在派发番茄抓取任务…");
-    await client.triggerWorkflow(crawlerRepo, "crawl-fanqie.yml", "main", { book_id: bookId });
-    view.setCloudCrawlStatus("已派发任务，等待 GitHub Actions 执行…");
+    view.setCloudCrawlStatus(dispatchText);
+    await client.triggerWorkflow(crawlerRepo, workflowFile, "main", inputs);
+    view.setCloudCrawlStatus(waitingText);
     let finishedRun = null;
-    const deadline = Date.now() + 240000;
+    const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 3000));
-      const data = await client.listWorkflowRuns(crawlerRepo, "crawl-fanqie.yml");
+      const data = await client.listWorkflowRuns(crawlerRepo, workflowFile);
       const run = (data.workflow_runs || []).find((item) => Date.parse(item.created_at) >= dispatchedAt - 15000);
       if (!run) continue;
       if (run.status === "completed") { finishedRun = run; break; }
-      view.setCloudCrawlStatus(run.status === "in_progress" ? "正在分批高速抓取到最新章节…" : "抓取任务排队中…");
+      view.setCloudCrawlStatus(run.status === "in_progress" ? inProgressText : queuedText);
     }
     if (!finishedRun) {
-      view.setCloudCrawlStatus("抓取任务仍在后台运行，请稍后点击“同步”查看");
+      view.setCloudCrawlStatus(timeoutText);
       return false;
     }
     if (finishedRun.conclusion !== "success") {
       view.setCloudCrawlStatus("");
-      throw new Error(`番茄抓取任务失败（${finishedRun.conclusion || "failed"}），请到 GitHub Actions 查看日志`);
+      throw new Error(`${failLabel}失败（${finishedRun.conclusion || "failed"}），请到 GitHub Actions 查看日志`);
     }
+    return true;
+  }
+
+  async function crawlFanqieUrl(rawInput) {
+    const target = parseFanqieInput(rawInput);
+    if (!target) throw new Error("请输入番茄书名、分享链接或数字书号");
+    const completed = await dispatchAndWaitCrawler({
+      workflowFile: "crawl-fanqie.yml",
+      inputs: { book_id: target },
+      dispatchText: "正在派发番茄抓取任务…",
+      waitingText: "已派发任务，等待 GitHub Actions 执行…",
+      inProgressText: "正在分批高速抓取到最新章节…",
+      queuedText: "抓取任务排队中…",
+      timeoutText: "抓取任务仍在后台运行，请稍后点击“同步”查看",
+      failLabel: "番茄抓取任务",
+      timeoutMs: 240000
+    });
+    if (!completed) return false;
     view.setCloudCrawlStatus("抓取完成，正在同步书库…");
     state.activeCloudFolder = "番茄";
     await syncToGitHub({ automatic: true });
@@ -403,5 +435,43 @@ window.YeJian.createSync = function ({ state, storage, profiles, view, reading, 
     return true;
   }
 
-  return { run: syncToGitHub, downloadCloudBook, removeCloudBook, crawlFanqieUrl };
+  async function checkFanqieUpdates() {
+    const beforeCounts = new Map(
+      (state.cloudCatalog.books || [])
+        .filter((book) => String(book.id || "").startsWith("fanqie-"))
+        .map((book) => [book.id, Number(book.chapterCount) || 0])
+    );
+    const completed = await dispatchAndWaitCrawler({
+      workflowFile: "crawl.yml",
+      inputs: {},
+      dispatchText: "正在触发番茄追更检查…",
+      waitingText: "已派发检查任务，等待 GitHub Actions 执行…",
+      inProgressText: "正在检查番茄更新并抓取新章节…",
+      queuedText: "更新检查任务排队中…",
+      timeoutText: "更新检查仍在后台运行，请稍后点击“同步”查看",
+      failLabel: "番茄更新检查",
+      timeoutMs: 240000
+    });
+    if (!completed) return false;
+    view.setCloudCrawlStatus("检查完成，正在同步书库…");
+    await syncToGitHub({ automatic: true });
+    let addedBooks = 0;
+    let addedChapters = 0;
+    for (const book of state.cloudCatalog.books || []) {
+      if (!String(book.id || "").startsWith("fanqie-")) continue;
+      const diff = (Number(book.chapterCount) || 0) - (beforeCounts.get(book.id) || 0);
+      if (diff > 0) {
+        addedBooks += 1;
+        addedChapters += diff;
+      }
+    }
+    const summary = addedChapters > 0
+      ? `更新完成：${addedBooks} 本书新增 ${addedChapters} 章`
+      : "检查完成，番茄书库已是最新";
+    view.setCloudCrawlStatus(summary);
+    view.notify(summary);
+    return true;
+  }
+
+  return { run: syncToGitHub, downloadCloudBook, removeCloudBook, crawlFanqieUrl, checkFanqieUpdates };
 };
