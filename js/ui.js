@@ -49,6 +49,14 @@ window.YeJian.createUi = function ({ state, storage, profiles }) {
     return Math.round((Number(progressState.progress) || 0) * 100);
   }
 
+  function bookLastReadAt(book) {
+    const progressState = profiles.readingState(book);
+    const lastOpenedAt = Number(progressState.lastOpenedAt) || 0;
+    const hasProgress = Boolean(progressState.progress || progressState.scrollProgress || progressState.cfi);
+    const progressUpdatedAt = hasProgress ? (Number(progressState.progressUpdatedAt) || 0) : 0;
+    return Math.max(lastOpenedAt, progressUpdatedAt);
+  }
+
   function renderCollection() {
     if (state.libraryLoaded === false) {
       $("#collection-count").textContent = "正在载入本地书架…";
@@ -59,7 +67,7 @@ window.YeJian.createUi = function ({ state, storage, profiles }) {
     }
     const query = $("#collection-search").value.trim().toLocaleLowerCase();
     const visibleBooks = [...state.books]
-      .sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0))
+      .sort((a, b) => (bookLastReadAt(b) - bookLastReadAt(a)) || ((b.addedAt || 0) - (a.addedAt || 0)))
       .filter((book) => `${book.title} ${book.author || ""} ${bookFolder(book)}`.toLocaleLowerCase().includes(query));
     $("#collection-count").textContent = `${visibleBooks.length} 本书`;
     $("#collection-grid").hidden = visibleBooks.length === 0;
