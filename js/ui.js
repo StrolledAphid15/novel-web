@@ -57,6 +57,22 @@ window.YeJian.createUi = function ({ state, storage, profiles }) {
     return Math.max(lastOpenedAt, progressUpdatedAt);
   }
 
+  function bookStatus(book) {
+    const percent = bookProgressPercent(book);
+    if (percent <= 0) return "unread";
+    if (percent >= 100) return "finished";
+    return "reading";
+  }
+
+  function updateFolderFilterOptions() {
+    const select = $("#folder-filter");
+    if (!select) return;
+    const prev = select.value || "all";
+    const folders = [...new Set(state.books.map((book) => bookFolder(book)))].sort((a, b) => a.localeCompare(b, "zh-CN"));
+    select.innerHTML = `<option value="all">全部文件夹</option>` + folders.map((f) => `<option value="${safeText(f)}">${safeText(f)}</option>`).join("");
+    select.value = folders.includes(prev) ? prev : "all";
+  }
+
   function renderCollection() {
     if (state.libraryLoaded === false) {
       $("#collection-count").textContent = "正在载入本地书架…";
@@ -65,21 +81,39 @@ window.YeJian.createUi = function ({ state, storage, profiles }) {
       $("#collection-empty").hidden = true;
       return;
     }
+    updateFolderFilterOptions();
     const query = $("#collection-search").value.trim().toLocaleLowerCase();
+    const statusFilter = document.querySelector("#status-filter-pills .filter-pill.active")?.dataset.statusFilter || "all";
+    const folderFilter = $("#folder-filter")?.value || "all";
+    const sortBy = $("#sort-select")?.value || "lastRead";
+
     const visibleBooks = [...state.books]
-      .sort((a, b) => (bookLastReadAt(b) - bookLastReadAt(a)) || ((b.addedAt || 0) - (a.addedAt || 0)))
-      .filter((book) => `${book.title} ${book.author || ""} ${bookFolder(book)}`.toLocaleLowerCase().includes(query));
+      .filter((book) => {
+        if (query && !`${book.title} ${book.author || ""} ${bookFolder(book)}`.toLocaleLowerCase().includes(query)) return false;
+        if (folderFilter !== "all" && bookFolder(book) !== folderFilter) return false;
+        if (statusFilter !== "all" && bookStatus(book) !== statusFilter) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        const pinDiff = Number(profiles.isPinned(b)) - Number(profiles.isPinned(a));
+        if (pinDiff) return pinDiff;
+        if (sortBy === "title") return a.title.localeCompare(b.title, "zh-CN");
+        if (sortBy === "updatedAt") return ((b.updatedAt || b.addedAt || 0) - (a.updatedAt || a.addedAt || 0));
+        return (bookLastReadAt(b) - bookLastReadAt(a)) || ((b.addedAt || 0) - (a.addedAt || 0));
+      });
     $("#collection-count").textContent = `${visibleBooks.length} 本书`;
     $("#collection-grid").hidden = visibleBooks.length === 0;
     $("#collection-empty").hidden = visibleBooks.length !== 0;
-    $("#collection-empty-title").textContent = state.books.length && query ? "没有找到匹配的书" : "这里还没有书";
-    $("#collection-empty-copy").textContent = state.books.length && query ? "试试其他书名或作者。" : "导入 TXT、Markdown 或 EPUB 开始阅读。";
+    const hasFilter = Boolean(query || statusFilter !== "all" || folderFilter !== "all");
+    $("#collection-empty-title").textContent = state.books.length && hasFilter ? "没有找到匹配的书" : "这里还没有书";
+    $("#collection-empty-copy").textContent = state.books.length && hasFilter ? "试试调整筛选条件或搜索关键词。" : "导入 TXT、Markdown 或 EPUB 开始阅读。";
     $("#collection-grid").innerHTML = visibleBooks.map((book) => {
       const chapterCount = book.chapters?.length || book.chapterCount || 0;
       const percent = bookProgressPercent(book);
+      const pinned = profiles.isPinned(book);
       const format = book.format === "epub" ? "EPUB" : book.title.match(/\.md$/i) ? "MD" : "TXT";
       const meta = [book.author || "未知作者", bookFolder(book), ...(book.format === "text" && chapterCount ? [`${chapterCount} 章`] : [])].join(" · ");
-      return `<article class="collection-card"><button class="collection-open" data-book-id="${safeText(book.id)}" aria-label="阅读：${safeText(book.title)}"><span class="collection-cover"><span>${safeText(book.title.slice(0, 1))}</span><small>${format}</small></span><span class="collection-card-copy"><strong>${safeText(book.title)}</strong><span class="collection-author">${safeText(meta)}</span><span class="collection-progress"><span><i style="width:${Math.min(100, percent)}%"></i></span><small>${percent}%</small></span></span></button><span class="collection-card-actions"><button class="text-button book-edit" data-book-id="${safeText(book.id)}">编辑</button><button class="text-button book-delete" data-book-id="${safeText(book.id)}">移出设备</button></span></article>`;
+      return `<article class="collection-card${pinned ? " is-pinned" : ""}"><button class="collection-open" data-book-id="${safeText(book.id)}" aria-label="阅读：${safeText(book.title)}"><span class="collection-cover"><span>${safeText(book.title.slice(0, 1))}</span><small>${format}</small></span><span class="collection-card-copy"><strong>${pinned ? `<span class="pin-badge">置顶</span>` : ""}${safeText(book.title)}</strong><span class="collection-author">${safeText(meta)}</span><span class="collection-progress"><span><i style="width:${Math.min(100, percent)}%"></i></span><small>${percent}%</small></span></span></button><span class="collection-card-actions"><button class="text-button book-pin" data-book-id="${safeText(book.id)}">${pinned ? "取消置顶" : "置顶"}</button><button class="text-button book-edit" data-book-id="${safeText(book.id)}">编辑</button><button class="text-button book-delete" data-book-id="${safeText(book.id)}">移出设备</button></span></article>`;
     }).join("");
   }
 
@@ -163,6 +197,8 @@ window.YeJian.createUi = function ({ state, storage, profiles }) {
     $("#edit-book-id").value = book.id;
     $("#edit-book-title").value = book.title;
     $("#edit-book-author").value = book.author || "";
+    const folderInput = $("#edit-book-folder");
+    if (folderInput) folderInput.value = bookFolder(book);
     $("#replace-book-file").value = "";
     $("#edit-book-dialog").showModal();
   }
@@ -232,6 +268,8 @@ window.YeJian.createUi = function ({ state, storage, profiles }) {
     $("#github-branch").value = config.sourceBranch;
     $("#github-token").value = config.token;
     $("#github-crawler-repo").value = config.crawlerRepo;
+    const bossSelect = $("#boss-key-select");
+    if (bossSelect) bossSelect.value = state.readers[state.activeReaderId]?.settings?.bossKey || "Alt+B";
     updateSettingsSummary();
     setSettingsPage(typeof page === "string" ? page : "root");
     if (!$("#settings-dialog").open) $("#settings-dialog").showModal();

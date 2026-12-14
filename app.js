@@ -6,6 +6,8 @@
   const reading = window.YeJian.createReader({ state, storage, profiles, view });
   const library = window.YeJian.createLibrary({ state, storage, profiles, view, reading, onReaderChanged: applyReader });
   const sync = window.YeJian.createSync({ state, storage, profiles, view, reading, onSelectBook: library.selectBook });
+  const heatmap = window.YeJian.createHeatmap({ storage, view });
+  const bossKey = window.YeJian.createBossKey({ state, profiles, view });
   let switchingReader = false;
   const { normalizeReader, isLegacyDemoBook, isLegacyDemoDescriptor, DEMO_BOOK_ID, READER_DEFAULTS, READING_FIELDS } = window.YeJian.model;
   const saveReaders = () => profiles.saveReaders();
@@ -15,6 +17,7 @@
     const reader = state.readers[state.activeReaderId];
     reading.setTheme(["paper", "warm", "night"].includes(reader.settings.theme) ? reader.settings.theme : "paper", false);
     reading.setFontSize(Number(reader.settings.fontSize) || 18, false);
+    reading.applyTypographySettings(false);
     state.activeBookId = state.books.find((book) => book.id === reader.activeBookId)?.id || state.books[0]?.id || "";
     view.renderReaders();
   }
@@ -48,7 +51,15 @@
       const button = event.target.closest("button[data-book-id]");
       if (!button) return;
       const id = button.dataset.bookId;
-      if (button.classList.contains("book-edit")) view.openBookEditor(id);
+      if (button.classList.contains("book-pin")) {
+        const book = state.books.find((item) => item.id === id);
+        if (book) {
+          const pinned = profiles.togglePinned(book);
+          view.renderCollection();
+          view.notify(pinned ? "已置顶" : "已取消置顶");
+        }
+      }
+      else if (button.classList.contains("book-edit")) view.openBookEditor(id);
       else if (button.classList.contains("book-delete")) library.removeBook(id).catch((error) => view.notify(error.message));
       else library.selectBook(id).catch((error) => view.notify(error.message));
     });
@@ -114,6 +125,16 @@
       view.notify("读者名字已保存");
     });
     reading.bindEvents();
+    bossKey.bindEvents();
+    heatmap.startTracker();
+    $("#status-filter-pills")?.addEventListener("click", (event) => {
+      const pill = event.target.closest("[data-status-filter]");
+      if (!pill) return;
+      document.querySelectorAll("#status-filter-pills .filter-pill").forEach((b) => b.classList.toggle("active", b === pill));
+      view.renderCollection();
+    });
+    $("#folder-filter")?.addEventListener("change", view.renderCollection);
+    $("#sort-select")?.addEventListener("change", view.renderCollection);
     $(".brand").addEventListener("click", async (event) => {
       event.preventDefault();
       await reading.saveProgress();
@@ -161,6 +182,7 @@
     document.querySelectorAll("[data-view]").forEach((button) => button.addEventListener("click", async () => {
       await reading.saveProgress();
       view.setView(button.dataset.view);
+      if (button.dataset.view === "library") heatmap.render();
       if (window.innerWidth <= 760) $("#sidebar").classList.remove("open");
     }));
   }
@@ -222,6 +244,7 @@
     catch (error) { view.notify(`书架读取失败：${error.message}`); }
     state.libraryLoaded = true;
     view.renderCollection();
+    heatmap.render();
     if (storage.loadGitHubConfig().token && storage.loadGitHubConfig().repository) {
       const start = () => sync.run({ automatic: true }).catch((error) => { $("#sync-feedback").textContent = error.message; });
       if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(start, { timeout: 3000 });

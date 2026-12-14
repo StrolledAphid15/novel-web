@@ -9,7 +9,15 @@ window.YeJian = { model: (() => {
   const READING_FIELDS = ["progress", "scrollProgress", "cfi", "progressUpdatedAt", "lastOpenedAt"];
 
   function emptyReader({ id, name }) {
-    return { id, name, nameUpdatedAt: 0, settings: { fontSize: 18, theme: "paper" }, settingsUpdatedAt: 0, activeBookId: "", activeBookUpdatedAt: 0, books: {} };
+    return {
+      id, name, nameUpdatedAt: 0,
+      settings: {
+        fontSize: 18, theme: "paper",
+        lineHeight: 2.1, pageWidth: 696, fontFamily: "reading",
+        textIndent: true, t2s: "none", replaceRules: [], bossKey: "Alt+B"
+      },
+      settingsUpdatedAt: 0, activeBookId: "", activeBookUpdatedAt: 0, books: {}
+    };
   }
 
   function normalizeReader(stored, defaults) {
@@ -43,7 +51,20 @@ window.YeJian = { model: (() => {
       const aReset = a?.progressResetAt || 0;
       const bReset = b?.progressResetAt || 0;
       const chosen = !a || (b && (bReset > aReset || (bReset === aReset && (b.progressUpdatedAt || 0) > (a.progressUpdatedAt || 0)))) ? b : a;
-      states[id] = { ...chosen, lastOpenedAt: aReset === bReset ? Math.max(a?.lastOpenedAt || 0, b?.lastOpenedAt || 0) : chosen.lastOpenedAt || 0 };
+      const sameEpoch = a && b && aReset === bReset;
+      let bookmarks = chosen.bookmarks;
+      if (sameEpoch && (Array.isArray(a.bookmarks) || Array.isArray(b.bookmarks))) {
+        const map = new Map();
+        for (const item of [...(a.bookmarks || []), ...(b.bookmarks || [])]) {
+          if (item && item.id) map.set(item.id, item);
+        }
+        bookmarks = [...map.values()].sort((x, y) => (y.createdAt || 0) - (x.createdAt || 0));
+      }
+      states[id] = {
+        ...chosen,
+        ...(Array.isArray(bookmarks) ? { bookmarks } : {}),
+        lastOpenedAt: sameEpoch ? Math.max(a?.lastOpenedAt || 0, b?.lastOpenedAt || 0) : chosen.lastOpenedAt || 0
+      };
     }
     return { id: local.id, name: name.name, nameUpdatedAt: name.nameUpdatedAt || 0, settings: settings.settings, settingsUpdatedAt: settings.settingsUpdatedAt || 0, activeBookId: active.activeBookId || "", activeBookUpdatedAt: active.activeBookUpdatedAt || 0, books: states };
   }

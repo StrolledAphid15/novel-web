@@ -38,7 +38,20 @@
 
         <section class="collection-view" id="collection-view" hidden>
           <div class="collection-header"><div><span class="collection-eyebrow" id="collection-eyebrow">个人书库</span><h1 id="collection-title">我的书架</h1></div><button class="primary-button" id="collection-import">＋ 导入书籍</button></div>
+          <div class="reading-heatmap-card" id="reading-heatmap"></div>
           <div class="collection-controls"><span id="collection-count">1 本书</span><input class="collection-search" id="collection-search" type="search" placeholder="搜索书名或作者" aria-label="搜索书名或作者" /></div>
+          <div class="collection-filters" id="collection-filters">
+            <div class="filter-pills" id="status-filter-pills" role="group" aria-label="阅读状态筛选">
+              <button class="filter-pill active" type="button" data-status-filter="all">全部</button>
+              <button class="filter-pill" type="button" data-status-filter="reading">在读</button>
+              <button class="filter-pill" type="button" data-status-filter="unread">未读</button>
+              <button class="filter-pill" type="button" data-status-filter="finished">已读完</button>
+            </div>
+            <div class="filter-selects">
+              <select class="filter-select" id="folder-filter" aria-label="按文件夹筛选"><option value="all">全部文件夹</option></select>
+              <select class="filter-select" id="sort-select" aria-label="排序方式"><option value="lastRead">最近阅读</option><option value="updatedAt">最近更新</option><option value="title">书名</option></select>
+            </div>
+          </div>
           <div class="collection-grid" id="collection-grid"></div>
           <div class="collection-empty" id="collection-empty" hidden><span class="empty-mark">页</span><strong id="collection-empty-title">这里还没有书</strong><span id="collection-empty-copy">导入 TXT、Markdown 或 EPUB 开始阅读。</span><button class="outline-button" id="collection-empty-import">导入书籍</button></div>
         </section>
@@ -55,12 +68,120 @@
           <div class="reader-toolbar">
             <div class="reading-label"><span class="reading-indicator"></span><span id="reading-state">正在阅读</span></div>
             <div class="reader-tools">
-              <div class="chapter-tools"><button class="chapter-arrow" id="prev-chapter" aria-label="上一章" title="上一章">←</button><label class="select-wrap"><span class="sr-only">选择章节</span><select id="chapter-select" aria-label="选择章节"></select></label><button class="chapter-arrow" id="next-chapter" aria-label="下一章" title="下一章">→</button><span id="chapter-counter"></span></div>
+              <div class="chapter-tools">
+                <button class="chapter-arrow" id="open-toc-drawer" type="button" aria-label="目录、书签与搜索" title="目录 / 书签 / 搜索">☰</button>
+                <button class="chapter-arrow" id="prev-chapter" aria-label="上一章" title="上一章">←</button>
+                <label class="select-wrap"><span class="sr-only">选择章节</span><select id="chapter-select" aria-label="选择章节"></select></label>
+                <button class="chapter-arrow" id="next-chapter" aria-label="下一章" title="下一章">→</button>
+                <span id="chapter-counter"></span>
+              </div>
               <span class="tool-divider"></span>
-              <button class="tool-button" id="font-down" aria-label="缩小字号" title="缩小字号">A−</button><span class="font-size-value" id="font-size-value">18</span><button class="tool-button" id="font-up" aria-label="放大字号" title="放大字号">A+</button>
-              <span class="tool-divider"></span>
-              <button class="theme-swatch theme-paper selected" data-theme="paper" title="纸白主题" aria-label="纸白主题"></button><button class="theme-swatch theme-warm" data-theme="warm" title="暖纸主题" aria-label="暖纸主题"></button><button class="theme-swatch theme-night" data-theme="night" title="夜间主题" aria-label="夜间主题"></button>
+              <button class="tool-button" id="quick-bookmark" type="button" aria-label="添加书签" title="添加书签">🔖</button>
+              <button class="tool-button" id="open-search-drawer" type="button" aria-label="书内搜索" title="书内搜索">⌕</button>
+              <button class="tool-button" id="toggle-immersive" type="button" aria-label="沉浸阅读 (F)" title="沉浸阅读 (F)">⛶</button>
+              <div class="typography-popover-wrap">
+                <button class="tool-button typography-trigger" id="typography-toggle" type="button" aria-label="排版与阅读设置" title="排版与阅读设置">Aa</button>
+                <div class="typography-popover" id="typography-popover" hidden>
+                  <div class="typo-row">
+                    <span class="typo-label">字号</span>
+                    <div class="typo-stepper">
+                      <button class="tool-button" id="font-down" type="button" aria-label="缩小字号">A−</button>
+                      <span class="font-size-value" id="font-size-value">18</span>
+                      <button class="tool-button" id="font-up" type="button" aria-label="放大字号">A+</button>
+                    </div>
+                  </div>
+                  <div class="typo-row">
+                    <span class="typo-label">行距</span>
+                    <div class="typo-stepper">
+                      <button class="tool-button" id="line-height-down" type="button">−</button>
+                      <span class="font-size-value" id="line-height-value">2.1</span>
+                      <button class="tool-button" id="line-height-up" type="button">+</button>
+                    </div>
+                  </div>
+                  <div class="typo-row">
+                    <span class="typo-label">版心</span>
+                    <div class="typo-stepper">
+                      <button class="tool-button" id="width-down" type="button">窄</button>
+                      <span class="font-size-value" id="width-value">696</span>
+                      <button class="tool-button" id="width-up" type="button">宽</button>
+                    </div>
+                  </div>
+                  <div class="typo-row">
+                    <span class="typo-label">主题</span>
+                    <div class="typo-swatches">
+                      <button class="theme-swatch theme-paper selected" data-theme="paper" type="button" title="纸白主题" aria-label="纸白主题"></button>
+                      <button class="theme-swatch theme-warm" data-theme="warm" type="button" title="暖纸主题" aria-label="暖纸主题"></button>
+                      <button class="theme-swatch theme-night" data-theme="night" type="button" title="夜间主题" aria-label="夜间主题"></button>
+                    </div>
+                  </div>
+                  <div class="typo-row">
+                    <span class="typo-label">字体</span>
+                    <div class="typo-pills" id="font-family-pills">
+                      <button class="typo-pill active" type="button" data-font="reading">默认</button>
+                      <button class="typo-pill" type="button" data-font="serif">衬线</button>
+                      <button class="typo-pill" type="button" data-font="sans">黑体</button>
+                      <button class="typo-pill" type="button" data-font="system">系统</button>
+                    </div>
+                  </div>
+                  <div class="typo-row">
+                    <span class="typo-label">简繁</span>
+                    <div class="typo-pills" id="t2s-pills">
+                      <button class="typo-pill active" type="button" data-t2s="none">原文</button>
+                      <button class="typo-pill" type="button" data-t2s="t2s">简体</button>
+                      <button class="typo-pill" type="button" data-t2s="s2t">繁体</button>
+                    </div>
+                  </div>
+                  <div class="typo-row">
+                    <span class="typo-label">首行缩进</span>
+                    <label class="switch-toggle"><input type="checkbox" id="indent-toggle" checked /><span class="switch-slider"></span></label>
+                  </div>
+                  <div class="typo-row typo-row-action">
+                    <button class="outline-button typo-full-btn" id="open-replace-rules" type="button">正文净化 / 正则替换规则</button>
+                  </div>
+                </div>
+              </div>
             </div>
+          </div>
+
+          <div class="reader-drawer-backdrop" id="reader-drawer-backdrop" hidden></div>
+          <aside class="reader-drawer" id="reader-drawer" aria-hidden="true">
+            <div class="drawer-head">
+              <div class="drawer-tabs" role="tablist">
+                <button class="drawer-tab-btn active" type="button" role="tab" data-drawer-tab="toc" aria-selected="true">目录</button>
+                <button class="drawer-tab-btn" type="button" role="tab" data-drawer-tab="bookmarks" aria-selected="false">书签</button>
+                <button class="drawer-tab-btn" type="button" role="tab" data-drawer-tab="search" aria-selected="false">搜索</button>
+              </div>
+              <button class="icon-button small" id="close-reader-drawer" type="button" aria-label="关闭抽屉">×</button>
+            </div>
+            <div class="drawer-tab-panel" data-drawer-panel="toc">
+              <div class="drawer-controls">
+                <input class="text-field drawer-search-field" id="drawer-toc-search" type="search" placeholder="筛选章节标题…" />
+                <button class="outline-button drawer-reverse-btn" id="drawer-toc-reverse" type="button">↑ 倒序</button>
+              </div>
+              <div class="drawer-list" id="drawer-toc-list"></div>
+            </div>
+            <div class="drawer-tab-panel" data-drawer-panel="bookmarks" hidden>
+              <div class="drawer-controls">
+                <button class="primary-button drawer-add-bm-btn" id="drawer-add-bookmark" type="button">＋ 添加当前位置书签</button>
+              </div>
+              <div class="drawer-list" id="drawer-bookmark-list"></div>
+            </div>
+            <div class="drawer-tab-panel" data-drawer-panel="search" hidden>
+              <form class="drawer-controls" id="drawer-search-form">
+                <input class="text-field drawer-search-field" id="drawer-search-input" type="search" placeholder="搜索全书正文关键词…" />
+                <button class="primary-button" type="submit">搜索</button>
+              </form>
+              <div class="drawer-search-status" id="drawer-search-status">输入关键词在全书正文中搜索</div>
+              <div class="drawer-list" id="drawer-search-list"></div>
+            </div>
+          </aside>
+
+          <div class="selection-popover" id="selection-popover" hidden>
+            <button type="button" id="sel-highlight">摘录高亮</button>
+            <span class="sel-divider"></span>
+            <button type="button" id="sel-quote-card">书摘图</button>
+            <span class="sel-divider"></span>
+            <button type="button" id="sel-copy">复制</button>
           </div>
 
           <div class="reader-scroll" id="reader-scroll">
@@ -121,6 +242,24 @@
                 <span class="settings-menu-value" id="settings-reader-summary"></span>
                 <span class="settings-menu-arrow" aria-hidden="true">›</span>
               </button>
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-group-label">工作与伪装</div>
+            <div class="settings-form-card">
+              <div class="settings-field">
+                <label class="field-label" for="boss-key-select">摸鱼伪装快捷键</label>
+                <div class="boss-key-row">
+                  <select class="text-field" id="boss-key-select">
+                    <option value="Alt+B">Alt + B</option>
+                    <option value="Escape">Esc</option>
+                    <option value="Alt+H">Alt + H</option>
+                    <option value="off">关闭</option>
+                  </select>
+                  <button class="outline-button" id="boss-preview-btn" type="button">立即伪装</button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -196,6 +335,8 @@
           <input type="hidden" id="edit-book-id" />
           <label class="field-label" for="edit-book-title">书名</label><input class="text-field" id="edit-book-title" required maxlength="200" />
           <label class="field-label" for="edit-book-author">作者</label><input class="text-field" id="edit-book-author" maxlength="200" />
+          <label class="field-label" for="edit-book-folder">文件夹分类</label><input class="text-field" id="edit-book-folder" list="folder-suggestions" maxlength="60" placeholder="本地 / 番茄 / 自定义分类" />
+          <datalist id="folder-suggestions"><option value="本地"></option><option value="番茄"></option><option value="连载追更"></option><option value="完结收藏"></option></datalist>
           <label class="field-label" for="replace-book-file">替换书籍文件</label><input class="text-field file-field" id="replace-book-file" type="file" accept=".txt,.md,.markdown,.epub" />
           <div class="field-help">选择新文件后会替换共用书籍内容，并重置两位读者的阅读位置；留空则只修改共用的书名和作者。</div>
         </div>
@@ -203,12 +344,93 @@
       </form>
     </dialog>
 
+    <dialog class="settings-dialog quote-card-dialog" id="quote-card-dialog">
+      <div class="dialog-head">
+        <div><span class="dialog-eyebrow">金句分享</span><h2>生成书摘图</h2></div>
+        <button class="icon-button" type="button" id="close-quote-card" aria-label="关闭">×</button>
+      </div>
+      <div class="dialog-body quote-card-body">
+        <div class="quote-theme-bar">
+          <span>卡片配色</span>
+          <div class="typo-swatches">
+            <button class="theme-swatch theme-paper quote-theme-btn selected" data-quote-theme="paper" type="button" title="纸白"></button>
+            <button class="theme-swatch theme-warm quote-theme-btn" data-quote-theme="warm" type="button" title="暖纸"></button>
+            <button class="theme-swatch theme-night quote-theme-btn" data-quote-theme="night" type="button" title="夜间"></button>
+          </div>
+        </div>
+        <div class="quote-canvas-wrap"><canvas id="quote-card-canvas"></canvas></div>
+      </div>
+      <div class="dialog-footer quote-card-footer">
+        <button class="outline-button" id="quote-card-copy" type="button">复制图片</button>
+        <button class="primary-button" id="quote-card-download" type="button">保存 PNG</button>
+      </div>
+    </dialog>
+
+    <dialog class="settings-dialog replace-rules-dialog" id="replace-rules-dialog">
+      <div class="dialog-head">
+        <div><span class="dialog-eyebrow">正文净化</span><h2>替换与过滤规则</h2></div>
+        <button class="icon-button" type="button" id="close-replace-rules" aria-label="关闭">×</button>
+      </div>
+      <div class="dialog-body replace-rules-body">
+        <div class="rules-scope-tabs">
+          <button class="filter-pill active" type="button" data-rules-scope="global">全局规则</button>
+          <button class="filter-pill" type="button" data-rules-scope="book">仅当前书</button>
+        </div>
+        <form class="rules-add-form" id="rules-add-form">
+          <input class="text-field" id="rule-pattern" placeholder="匹配文本或正则表达式（如：求催更.*）" required />
+          <input class="text-field" id="rule-replacement" placeholder="替换为（留空即删除）" />
+          <div class="rules-add-options">
+            <label class="rules-check"><input type="checkbox" id="rule-is-regex" checked /> 正则</label>
+            <button class="outline-button" type="button" id="rules-add-presets">导入常见净化预设</button>
+            <button class="primary-button" type="submit">添加规则</button>
+          </div>
+        </form>
+        <div class="rules-list" id="rules-list"></div>
+      </div>
+    </dialog>
+
+    <section class="boss-screen" id="boss-screen" hidden>
+      <header class="boss-header">
+        <div class="boss-doc-title">Q4 需求评审与接口对齐备忘.md</div>
+        <button class="boss-exit-btn" id="boss-exit" type="button" title="恢复阅读">返回</button>
+      </header>
+      <main class="boss-body">
+        <h1>Q4 服务端接口与同步链路对齐</h1>
+        <p class="boss-meta">最后更新：今天 14:20 · 状态：待联调 · 负责人：后端组</p>
+        <h2>1. 核心目标</h2>
+        <ul>
+          <li>完成鉴权网关幂等校验，降低高并发下重复提交概率。</li>
+          <li>统一分页游标返回格式：<code>{ items, nextCursor, hasMore }</code>。</li>
+          <li>静态资源缓存策略调整为 <code>stale-while-revalidate</code>。</li>
+        </ul>
+        <h2>2. 接口变更清单</h2>
+        <pre><code>GET /api/v2/records?cursor=0&amp;limit=20
+Authorization: Bearer &lt;token&gt;
+
+Response 200:
+{
+  "code": 0,
+  "data": { "items": [], "nextCursor": null }
+}</code></pre>
+        <h2>3. 遗留跟进事项</h2>
+        <ul>
+          <li>[x] 补全灰度开关配置与超时降级文档</li>
+          <li>[ ] 与客户端确认错误码 <code>40901</code> 的重试退避时间</li>
+        </ul>
+      </main>
+    </section>
+
     <script src="./js/model.js?v=1.10.7" defer></script>
+    <script src="./js/text-tools.js?v=1.0.0" defer></script>
     <script src="./js/storage.js?v=1.10.6" defer></script>
     <script src="./js/profiles.js?v=1.10.5" defer></script>
     <script src="./js/ui.js?v=1.10.11" defer></script>
     <script src="./js/reader-text.js?v=1.10.7" defer></script>
     <script src="./js/reader-epub.js?v=1.10.4" defer></script>
+    <script src="./js/reader-drawer.js?v=1.0.0" defer></script>
+    <script src="./js/quote-card.js?v=1.0.0" defer></script>
+    <script src="./js/heatmap.js?v=1.0.0" defer></script>
+    <script src="./js/boss-key.js?v=1.0.0" defer></script>
     <script src="./js/reader.js?v=1.10.7" defer></script>
     <script src="./js/github.js?v=1.10.6" defer></script>
     <script src="./js/sync-model.js?v=1.10.5" defer></script>

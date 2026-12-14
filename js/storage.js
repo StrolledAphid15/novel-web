@@ -13,6 +13,7 @@ window.YeJian.createStorage = function () {
   const ACTIVE_READER_KEY = "yejian-active-reader";
   const CLOUD_CATALOG_KEY = "yejian-cloud-catalog-v1";
   const SYNC_LOCK_KEY = "yejian-github-sync-lock";
+  const READING_STATS_KEY = "yejian-reading-stats-v1";
   const dbPromise = openDatabase();
 
   function openDatabase() {
@@ -218,5 +219,29 @@ window.YeJian.createStorage = function () {
     sessionStorage.removeItem("yejian-google-access-token");
   }
 
-  return { allBooks, getBook, exportBooks, saveBook, saveBookMetadata, saveBookLocations, applyBookChanges: writeBooks, deleteBook, replaceBooks, loadReaders, saveReaders, loadCloudCatalog, saveCloudCatalog, loadActiveReader, saveActiveReader, loadGitHubConfig, saveGitHubConfig, clearGitHubToken, loadDeletedBooks, saveDeletedBooks, loadSyncLock, saveSyncLock, loadLegacyPreferences, clearLegacyCredentials };
+  function loadReadingStats() {
+    try {
+      const data = JSON.parse(localStorage.getItem(READING_STATS_KEY) || "{}");
+      return data && typeof data === "object" && !Array.isArray(data) ? data : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveReadingStats(stats) {
+    localStorage.setItem(READING_STATS_KEY, JSON.stringify(stats));
+  }
+
+  function addReadingSeconds(seconds, date = new Date()) {
+    if (!Number.isFinite(seconds) || seconds <= 0) return;
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
+    const key = `${y}-${m}-${d}`;
+    const stats = loadReadingStats();
+    stats[key] = (Number(stats[key]) || 0) + seconds;
+    saveReadingStats(stats);
+  }
+
+  return { allBooks, getBook, exportBooks, saveBook, saveBookMetadata, saveBookLocations, applyBookChanges: writeBooks, deleteBook, replaceBooks, loadReaders, saveReaders, loadCloudCatalog, saveCloudCatalog, loadActiveReader, saveActiveReader, loadGitHubConfig, saveGitHubConfig, clearGitHubToken, loadDeletedBooks, saveDeletedBooks, loadSyncLock, saveSyncLock, loadLegacyPreferences, clearLegacyCredentials, loadReadingStats, saveReadingStats, addReadingSeconds };
 };

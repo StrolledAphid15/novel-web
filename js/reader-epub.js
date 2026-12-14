@@ -5,6 +5,7 @@ window.YeJian.createEpubReader = function ({ state, storage, profiles, view, bin
   let rendition = null;
   let chapters = [];
   let activeChapter = 0;
+  let currentEpubBookRecord = null;
   let readingSession = 0;
   let chapterNavigation = 0;
   let restoringPosition = false;
@@ -46,6 +47,26 @@ window.YeJian.createEpubReader = function ({ state, storage, profiles, view, bin
     rendition?.themes.fontSize(`${size}px`);
   }
 
+  function applyTypography() {
+    if (!rendition) return;
+    const settings = state.readers[state.activeReaderId]?.settings || {};
+    const lineHeight = Math.max(1.5, Math.min(2.6, Number(settings.lineHeight) || 2.1));
+    const width = Math.max(560, Math.min(920, Number(settings.pageWidth) || 696));
+    const fontKey = settings.fontFamily || "reading";
+    const fontMap = {
+      reading: "'YeJianReading', 'Noto Serif SC', serif",
+      serif: "'Noto Serif SC', serif",
+      sans: "'Noto Sans SC', sans-serif",
+      system: "system-ui, sans-serif"
+    };
+    const host = $("#epub-host");
+    if (host) host.style.maxWidth = `${width + 80}px`;
+    rendition.themes.default({
+      body: { "line-height": `${lineHeight} !important`, padding: "18px !important" },
+      "body, body *": { "font-family": `${fontMap[fontKey] || fontMap.reading} !important` }
+    });
+  }
+
   function close() {
     readingSession += 1;
     chapterNavigation += 1;
@@ -61,6 +82,7 @@ window.YeJian.createEpubReader = function ({ state, storage, profiles, view, bin
 
   async function open(book) {
     close();
+    currentEpubBookRecord = book;
     const session = readingSession;
     const isCurrent = () => session === readingSession;
     restoringPosition = true;
@@ -128,6 +150,7 @@ window.YeJian.createEpubReader = function ({ state, storage, profiles, view, bin
       });
       setFontSize(state.fontSize);
       setTheme(state.activeTheme);
+      applyTypography();
       const locationPercent = (cfi) => {
         try {
           if (!currentBook.locations.length()) return null;
@@ -259,9 +282,81 @@ window.YeJian.createEpubReader = function ({ state, storage, profiles, view, bin
     return selectChapter(chapters[index].href, options);
   }
 
+  function getBookmarkPayload() {
+    if (!epubBook || !rendition) return null;
+    const loc = rendition.currentLocation();
+    const cfi = loc?.start?.cfi || "";
+    const ch = chapters[activeChapter];
+    return {
+      chapterIndex: activeChapter,
+      cfi,
+      chapterTitle: ch?.label || `第 ${activeChapter + 1} 节`,
+      snippet: "",
+      isHighlight: false
+    };
+  }
+
+  async function jumpToBookmark(bm) {
+    if (!rendition) return;
+    if (bm.cfi) await selectChapter(bm.cfi);
+    else if (chapters[bm.chapterIndex]) await selectChapter(chapters[bm.chapterIndex].href);
+  }
+
+  async function searchBookContent(query, onProgress) {
+    if (!epubBook?.spine?.spineItems) return [];
+    const items = epubBook.spine.spineItems;
+    const results = [];
+    const qLower = query.toLocaleLowerCase();
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      try {
+        const doc = await item.load(epubBook.load.bind(epubBook));
+        const text = (doc?.body?.textContent || doc?.textContent || "").replace(/\s+/g, " ");
+        let pos = 0;
+        while (pos < text.length) {
+          const idx = text.toLocaleLowerCase().indexOf(qLower, pos);
+          if (idx === -1) break;
+          const start = Math.max(0, idx - 22);
+          const end = Math.min(text.length, idx + query.length + 34);
+          const chTitle = chapters.find((c) => c.href.split("#")[0] === item.href)?.label || `第 ${i + 1} 节`;
+          results.push({
+            href: item.href,
+            cfi: null,
+            chapterIndex: i,
+            chapterTitle: chTitle,
+            snippet: `${start > 0 ? "…" : ""}${text.slice(start, end)}${end < text.length ? "…" : ""}`
+          });
+          if (results.length >= 100) {
+            item.unload?.();
+            return results;
+          }
+          pos = idx + query.length;
+        }
+        item.unload?.();
+      } catch {
+        // 忽略个别无法解析的 spine 节点
+      }
+      if (i % 5 === 4) {
+        onProgress?.(i + 1, items.length);
+        await new Promise((r) => setTimeout(r, 0));
+      }
+    }
+    return results;
+  }
+
+  async function jumpToSearchResult(item) {
+    if (item?.href) await selectChapter(item.href);
+  }
+
   return {
-    open, close, setTheme, setFontSize, selectChapter, moveChapter,
+    open, close, setTheme, setFontSize, applyTypography, selectChapter, moveChapter,
     chapterKey: () => rendition && !restoringPosition ? activeChapter : null,
-    scrollContainers
+    scrollContainers,
+    getChapters: () => chapters,
+    getActiveChapter: () => activeChapter,
+    getBookmarkPayload,
+    jumpToBookmark,
+    searchBookContent,
+    jumpToSearchResult
   };
 };

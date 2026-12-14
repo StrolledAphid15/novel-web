@@ -55,5 +55,45 @@ window.YeJian.createProfiles = function ({ state, storage }) {
     else if (saveTimer === null) saveTimer = setTimeout(() => { saveTimer = null; flushReadingState(); }, 500);
   }
 
-  return { migrateLegacyData, readingState, updateReadingState, saveReaders, flushReadingState };
+  function getBookmarks(book) {
+    if (!book) return [];
+    const list = readingState(book).bookmarks;
+    return Array.isArray(list) ? list : [];
+  }
+
+  function addBookmark(book, item) {
+    if (!book) return null;
+    const entry = {
+      id: item.id || crypto.randomUUID(),
+      chapterIndex: Number(item.chapterIndex) || 0,
+      scrollProgress: Number(item.scrollProgress) || 0,
+      cfi: item.cfi || "",
+      chapterTitle: String(item.chapterTitle || ""),
+      snippet: String(item.snippet || "").slice(0, 240),
+      isHighlight: Boolean(item.isHighlight),
+      createdAt: item.createdAt || Date.now()
+    };
+    const next = [entry, ...getBookmarks(book)];
+    updateReadingState(book, { bookmarks: next, progressUpdatedAt: Date.now() });
+    return entry;
+  }
+
+  function removeBookmark(book, bookmarkId) {
+    if (!book) return;
+    const next = getBookmarks(book).filter((item) => item.id !== bookmarkId);
+    updateReadingState(book, { bookmarks: next, progressUpdatedAt: Date.now() });
+  }
+
+  function isPinned(book) {
+    return Boolean(book && readingState(book).pinned);
+  }
+
+  function togglePinned(book) {
+    if (!book) return false;
+    const next = !isPinned(book);
+    updateReadingState(book, { pinned: next, progressUpdatedAt: Date.now() });
+    return next;
+  }
+
+  return { migrateLegacyData, readingState, updateReadingState, saveReaders, flushReadingState, getBookmarks, addBookmark, removeBookmark, isPinned, togglePinned };
 };

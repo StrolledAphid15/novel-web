@@ -54,6 +54,9 @@ window.YeJian.createLibrary = function ({ state, storage, profiles, view, readin
     state.libraryRevision += 1;
     book.title = title;
     book.author = $("#edit-book-author").value.trim();
+    const folderVal = $("#edit-book-folder")?.value.trim();
+    if (folderVal) book.folder = folderVal;
+    else delete book.folder;
     book.updatedAt = Date.now();
     book.metadataUpdatedAt = book.updatedAt;
     if (replacement) {
