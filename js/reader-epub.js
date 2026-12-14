@@ -172,6 +172,8 @@ window.YeJian.createEpubReader = function ({ state, storage, profiles, view, bin
         }
         $("#chapter-title").textContent = chapter.label;
         $("#chapter-select").value = chapter.href;
+        const tocLabel = $("#toolbar-chapter-title");
+        if (tocLabel) tocLabel.textContent = chapter.label;
         $("#chapter-counter").textContent = `${String(activeChapter + 1).padStart(2, "0")} / ${String(chapters.length).padStart(2, "0")}`;
         $("#prev-chapter").disabled = activeChapter === 0;
         $("#next-chapter").disabled = activeChapter >= chapters.length - 1;

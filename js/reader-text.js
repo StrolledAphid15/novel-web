@@ -118,6 +118,8 @@ window.YeJian.createTextReader = function ({ state, profiles, view }) {
       chapterSelectBook = book;
     }
     $("#chapter-select").value = String(activeChapter);
+    const tocLabel = $("#toolbar-chapter-title");
+    if (tocLabel) tocLabel.textContent = displayTitle;
     $("#prev-chapter").disabled = activeChapter === 0;
     $("#next-chapter").disabled = activeChapter === chapters.length - 1;
     $("#end-prev-chapter").disabled = activeChapter === 0;

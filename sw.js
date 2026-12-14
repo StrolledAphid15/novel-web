@@ -1,11 +1,11 @@
-const CACHE_NAME = "yejian-shell-v50";
+const CACHE_NAME = "yejian-shell-v51";
 const APP_FILES = [
-  "./", "./index.html", "./styles.css?v=1.10.10", "./app.js?v=1.10.13",
-  "./js/model.js?v=1.10.7", "./js/text-tools.js?v=1.0.0", "./js/storage.js?v=1.10.6", "./js/profiles.js?v=1.10.5",
-  "./js/reader-text.js?v=1.10.7", "./js/reader-epub.js?v=1.10.4",
-  "./js/reader-drawer.js?v=1.0.0", "./js/quote-card.js?v=1.0.0", "./js/heatmap.js?v=1.0.0", "./js/boss-key.js?v=1.0.0",
-  "./js/sync-model.js?v=1.10.5", "./js/ui.js?v=1.10.11", "./js/reader.js?v=1.10.7", "./js/github.js?v=1.10.6",
-  "./js/sync.js?v=1.10.13", "./js/library.js?v=1.10.6",
+  "./", "./index.html", "./styles.css?v=1.11.0", "./app.js?v=1.11.0",
+  "./js/model.js?v=1.11.0", "./js/text-tools.js?v=1.11.0", "./js/storage.js?v=1.11.0", "./js/profiles.js?v=1.11.0",
+  "./js/reader-text.js?v=1.11.0", "./js/reader-epub.js?v=1.11.0",
+  "./js/reader-drawer.js?v=1.11.0", "./js/quote-card.js?v=1.11.0", "./js/heatmap.js?v=1.11.0", "./js/boss-key.js?v=1.11.0",
+  "./js/sync-model.js?v=1.11.0", "./js/ui.js?v=1.11.0", "./js/reader.js?v=1.11.0", "./js/github.js?v=1.11.0",
+  "./js/sync.js?v=1.11.0", "./js/library.js?v=1.11.0",
   "./vendor/jszip-3.10.1.min.js", "./vendor/epub-0.3.93.min.js",
   "./fonts/FZFWZHUZGDLMCJW.TTF",
   "./manifest.webmanifest", "./icon.svg"

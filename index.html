@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!-- 外部字体不阻塞首屏：先以 media="print" 挂起，加载完成后再启用；连不上时直接使用系统字体。 -->
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;450;500;600;700&family=Noto+Serif+SC:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <link rel="stylesheet" href="./styles.css?v=1.10.10" />
+    <link rel="stylesheet" href="./styles.css?v=1.11.0" />
     <!-- EPUB 依赖随应用离线缓存，只在打开 EPUB 时按需加载。 -->
   </head>
   <body>
@@ -69,16 +69,25 @@
             <div class="reading-label"><span class="reading-indicator"></span><span id="reading-state">正在阅读</span></div>
             <div class="reader-tools">
               <div class="chapter-tools">
-                <button class="chapter-arrow" id="open-toc-drawer" type="button" aria-label="目录、书签与搜索" title="目录 / 书签 / 搜索">☰</button>
                 <button class="chapter-arrow" id="prev-chapter" aria-label="上一章" title="上一章">←</button>
-                <label class="select-wrap"><span class="sr-only">选择章节</span><select id="chapter-select" aria-label="选择章节"></select></label>
+                <button class="chapter-toc-trigger" id="open-toc-drawer" type="button" aria-label="目录、书签与搜索" title="打开目录">
+                  <svg class="tool-svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h8M2.5 12h11"/></svg>
+                  <span class="chapter-toc-label" id="toolbar-chapter-title">目录</span>
+                </button>
+                <select class="sr-only" id="chapter-select" aria-hidden="true" tabindex="-1"></select>
                 <button class="chapter-arrow" id="next-chapter" aria-label="下一章" title="下一章">→</button>
-                <span id="chapter-counter"></span>
+                <span class="chapter-counter" id="chapter-counter"></span>
               </div>
               <span class="tool-divider"></span>
-              <button class="tool-button" id="quick-bookmark" type="button" aria-label="添加书签" title="添加书签">🔖</button>
-              <button class="tool-button" id="open-search-drawer" type="button" aria-label="书内搜索" title="书内搜索">⌕</button>
-              <button class="tool-button" id="toggle-immersive" type="button" aria-label="沉浸阅读 (F)" title="沉浸阅读 (F)">⛶</button>
+              <button class="tool-button" id="quick-bookmark" type="button" aria-label="添加书签" title="添加书签">
+                <svg class="tool-svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.5h8a.5.5 0 0 1 .5.5v10.8l-4.5-2.8-4.5 2.8V3a.5.5 0 0 1 .5-.5z"/></svg>
+              </button>
+              <button class="tool-button" id="open-search-drawer" type="button" aria-label="书内搜索" title="书内搜索">
+                <svg class="tool-svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L13.5 13.5"/></svg>
+              </button>
+              <button class="tool-button" id="toggle-immersive" type="button" aria-label="沉浸阅读 (F)" title="沉浸阅读 (F)">
+                <svg class="tool-svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5.5V3a.5.5 0 0 1 .5-.5h2.5M10.5 2.5H13a.5.5 0 0 1 .5.5v2.5M13.5 10.5V13a.5.5 0 0 1-.5.5h-2.5M5.5 13.5H3a.5.5 0 0 1-.5-.5v-2.5"/></svg>
+              </button>
               <div class="typography-popover-wrap">
                 <button class="tool-button typography-trigger" id="typography-toggle" type="button" aria-label="排版与阅读设置" title="排版与阅读设置">Aa</button>
                 <div class="typography-popover" id="typography-popover" hidden>
@@ -420,22 +429,22 @@ Response 200:
       </main>
     </section>
 
-    <script src="./js/model.js?v=1.10.7" defer></script>
-    <script src="./js/text-tools.js?v=1.0.0" defer></script>
-    <script src="./js/storage.js?v=1.10.6" defer></script>
-    <script src="./js/profiles.js?v=1.10.5" defer></script>
-    <script src="./js/ui.js?v=1.10.11" defer></script>
-    <script src="./js/reader-text.js?v=1.10.7" defer></script>
-    <script src="./js/reader-epub.js?v=1.10.4" defer></script>
-    <script src="./js/reader-drawer.js?v=1.0.0" defer></script>
-    <script src="./js/quote-card.js?v=1.0.0" defer></script>
-    <script src="./js/heatmap.js?v=1.0.0" defer></script>
-    <script src="./js/boss-key.js?v=1.0.0" defer></script>
-    <script src="./js/reader.js?v=1.10.7" defer></script>
-    <script src="./js/github.js?v=1.10.6" defer></script>
-    <script src="./js/sync-model.js?v=1.10.5" defer></script>
-    <script src="./js/sync.js?v=1.10.13" defer></script>
-    <script src="./js/library.js?v=1.10.6" defer></script>
-    <script src="./app.js?v=1.10.13" defer></script>
+    <script src="./js/model.js?v=1.11.0" defer></script>
+    <script src="./js/text-tools.js?v=1.11.0" defer></script>
+    <script src="./js/storage.js?v=1.11.0" defer></script>
+    <script src="./js/profiles.js?v=1.11.0" defer></script>
+    <script src="./js/ui.js?v=1.11.0" defer></script>
+    <script src="./js/reader-text.js?v=1.11.0" defer></script>
+    <script src="./js/reader-epub.js?v=1.11.0" defer></script>
+    <script src="./js/reader-drawer.js?v=1.11.0" defer></script>
+    <script src="./js/quote-card.js?v=1.11.0" defer></script>
+    <script src="./js/heatmap.js?v=1.11.0" defer></script>
+    <script src="./js/boss-key.js?v=1.11.0" defer></script>
+    <script src="./js/reader.js?v=1.11.0" defer></script>
+    <script src="./js/github.js?v=1.11.0" defer></script>
+    <script src="./js/sync-model.js?v=1.11.0" defer></script>
+    <script src="./js/sync.js?v=1.11.0" defer></script>
+    <script src="./js/library.js?v=1.11.0" defer></script>
+    <script src="./app.js?v=1.11.0" defer></script>
   </body>
 </html>

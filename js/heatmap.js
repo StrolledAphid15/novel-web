@@ -2,6 +2,7 @@ window.YeJian.createHeatmap = function ({ storage, view }) {
   const $ = (selector) => document.querySelector(selector);
   let timer = null;
   let pendingSeconds = 0;
+  let expanded = false;
 
   function dateKey(date) {
     const y = date.getFullYear();
@@ -52,13 +53,12 @@ window.YeJian.createHeatmap = function ({ storage, view }) {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const totalWeeks = 26;
-    // 对齐到本周日结束，或今天所在的周
-    const endDow = today.getDay(); // 0=周日
+    const endDow = today.getDay();
     const totalDays = (totalWeeks - 1) * 7 + (endDow + 1);
     const start = new Date(today);
     start.setDate(today.getDate() - totalDays + 1);
 
-    let todayMins = Math.round((Number(stats[dateKey(today)]) || 0) / 60);
+    const todayMins = Math.round((Number(stats[dateKey(today)]) || 0) / 60);
     let totalMins = 0;
     let streak = 0;
     let checkingStreak = true;
@@ -92,13 +92,21 @@ window.YeJian.createHeatmap = function ({ storage, view }) {
     }
 
     host.innerHTML = `
-      <div class="hm-header">
+      <div class="hm-bar">
         <span class="hm-title">阅读足迹</span>
         <span class="hm-stats">今日 <strong>${todayMins}</strong> 分钟 · 连续 <strong>${streak}</strong> 天 · 近一年 <strong>${Math.round(totalMins / 60)}</strong> 小时</span>
+        <button class="hm-toggle" type="button" aria-expanded="${expanded ? "true" : "false"}">${expanded ? "收起 ▴" : "足迹图 ▾"}</button>
       </div>
-      <div class="hm-grid" role="img" aria-label="阅读热力图">${weeks.join("")}</div>
-      <div class="hm-legend"><span>少</span><span class="hm-cell hm-l0"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l2"></span><span class="hm-cell hm-l3"></span><span class="hm-cell hm-l4"></span><span>多</span></div>
+      <div class="hm-panel" ${expanded ? "" : "hidden"}>
+        <div class="hm-grid" role="img" aria-label="阅读热力图">${weeks.join("")}</div>
+        <div class="hm-legend"><span>少</span><span class="hm-cell hm-l0"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l2"></span><span class="hm-cell hm-l3"></span><span class="hm-cell hm-l4"></span><span>多</span></div>
+      </div>
     `;
+
+    host.querySelector(".hm-toggle")?.addEventListener("click", () => {
+      expanded = !expanded;
+      render(containerSelector);
+    });
   }
 
   return { startTracker, render, flushSeconds };
