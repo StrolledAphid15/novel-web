@@ -1,6 +1,6 @@
-const CACHE_NAME = "yejian-shell-v51";
+const CACHE_NAME = "yejian-shell-v52";
 const APP_FILES = [
-  "./", "./index.html", "./styles.css?v=1.11.0", "./app.js?v=1.11.0",
+  "./", "./index.html", "./styles.css?v=1.11.1", "./app.js?v=1.11.0",
   "./js/model.js?v=1.11.0", "./js/text-tools.js?v=1.11.0", "./js/storage.js?v=1.11.0", "./js/profiles.js?v=1.11.0",
   "./js/reader-text.js?v=1.11.0", "./js/reader-epub.js?v=1.11.0",
   "./js/reader-drawer.js?v=1.11.0", "./js/quote-card.js?v=1.11.0", "./js/heatmap.js?v=1.11.0", "./js/boss-key.js?v=1.11.0",
