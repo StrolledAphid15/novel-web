@@ -1,8 +1,11 @@
 window.YeJian.createBossKey = function ({ state, profiles, view }) {
   const $ = (selector) => document.querySelector(selector);
   const originalTitle = document.title;
+  const appNameMeta = document.querySelector("meta[name='application-name']");
+  const originalAppName = appNameMeta ? appNameMeta.getAttribute("content") : "页间";
   const iconEl = document.querySelector("link[rel='icon']");
   const originalIcon = iconEl ? iconEl.getAttribute("href") : "./icon.svg";
+  const fakeTitle = "工作备忘 · Q4 需求与接口对齐文档";
   const fakeIcon = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>');
 
   function getShortcut() {
@@ -17,16 +20,24 @@ window.YeJian.createBossKey = function ({ state, profiles, view }) {
     profiles.saveReaders();
   }
 
+  function setPageTitle(title, appName) {
+    document.title = title;
+    const titleEl = document.querySelector("title");
+    if (titleEl) titleEl.textContent = title;
+    if (appNameMeta) appNameMeta.setAttribute("content", appName);
+  }
+
   function toggle(force) {
     const active = typeof force === "boolean" ? force : !document.body.classList.contains("boss-mode");
     document.body.classList.toggle("boss-mode", active);
     const screen = $("#boss-screen");
     if (screen) screen.hidden = !active;
     if (active) {
-      document.title = "工作备忘 · Q4 需求与接口对齐文档";
+      setPageTitle(fakeTitle, "工作备忘");
+      requestAnimationFrame(() => setPageTitle(fakeTitle, "工作备忘"));
       if (iconEl) iconEl.setAttribute("href", fakeIcon);
     } else {
-      document.title = originalTitle;
+      setPageTitle(originalTitle, originalAppName);
       if (iconEl) iconEl.setAttribute("href", originalIcon);
     }
   }

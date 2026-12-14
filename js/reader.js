@@ -372,6 +372,8 @@ window.YeJian.createReader = function ({ state, storage, profiles, view }) {
       if (addCurrentBookmark()) {
         if (drawer.isOpen()) drawer.renderBookmarks();
         view.notify("已添加书签");
+      } else if (currentBook) {
+        view.notify("当前位置已有书签");
       }
     });
     $("#toggle-immersive")?.addEventListener("click", () => setImmersive());
@@ -459,7 +461,7 @@ window.YeJian.createReader = function ({ state, storage, profiles, view }) {
     $("#chapter-content")?.addEventListener("touchend", () => setTimeout(showSelectionPopover, 60));
     $("#sel-highlight")?.addEventListener("click", () => {
       if (!currentBook || !lastSelectionText) return;
-      profiles.addBookmark(currentBook, {
+      const added = profiles.addBookmark(currentBook, {
         chapterIndex: activeAdapter?.getActiveChapter?.() ?? 0,
         scrollProgress: 0,
         chapterTitle: $("#chapter-title")?.textContent || "",
@@ -470,7 +472,7 @@ window.YeJian.createReader = function ({ state, storage, profiles, view }) {
       window.getSelection()?.removeAllRanges();
       textReader.refresh();
       if (drawer.isOpen()) drawer.renderBookmarks();
-      view.notify("已摘录并高亮");
+      view.notify(added ? "已摘录并高亮" : "该摘录已存在");
     });
     $("#sel-quote-card")?.addEventListener("click", () => {
       if (!lastSelectionText) return;

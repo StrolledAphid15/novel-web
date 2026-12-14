@@ -63,17 +63,31 @@ window.YeJian.createProfiles = function ({ state, storage }) {
 
   function addBookmark(book, item) {
     if (!book) return null;
+    const existing = getBookmarks(book);
+    const chapterIndex = Number(item.chapterIndex) || 0;
+    const scrollProgress = Number(item.scrollProgress) || 0;
+    const cfi = item.cfi || "";
+    const snippet = String(item.snippet || "").slice(0, 240);
+    const isHighlight = Boolean(item.isHighlight);
+    const duplicated = existing.some((bm) => {
+      if (Boolean(bm.isHighlight) !== isHighlight) return false;
+      if ((Number(bm.chapterIndex) || 0) !== chapterIndex) return false;
+      if (isHighlight) return bm.snippet === snippet;
+      if (cfi && bm.cfi) return bm.cfi === cfi;
+      return Math.abs((Number(bm.scrollProgress) || 0) - scrollProgress) < 0.02;
+    });
+    if (duplicated) return null;
     const entry = {
       id: item.id || crypto.randomUUID(),
-      chapterIndex: Number(item.chapterIndex) || 0,
-      scrollProgress: Number(item.scrollProgress) || 0,
-      cfi: item.cfi || "",
+      chapterIndex,
+      scrollProgress,
+      cfi,
       chapterTitle: String(item.chapterTitle || ""),
-      snippet: String(item.snippet || "").slice(0, 240),
-      isHighlight: Boolean(item.isHighlight),
+      snippet,
+      isHighlight,
       createdAt: item.createdAt || Date.now()
     };
-    const next = [entry, ...getBookmarks(book)];
+    const next = [entry, ...existing];
     updateReadingState(book, { bookmarks: next, progressUpdatedAt: Date.now() });
     return entry;
   }

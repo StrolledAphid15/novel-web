@@ -206,6 +206,8 @@ window.YeJian.createReaderDrawer = function ({ state, profiles, view, getReaderC
       if (added) {
         renderBookmarks();
         view.notify("已添加书签");
+      } else if (ctx.book) {
+        view.notify("当前位置已有书签");
       }
     });
     $("#drawer-bookmark-list")?.addEventListener("click", async (event) => {
