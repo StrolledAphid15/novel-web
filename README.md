@@ -1,85 +1,148 @@
-# 页间 · 小说阅读器
+<div align="center">
 
-一个可在手机、平板和桌面浏览器使用的轻量小说阅读器。无需安装依赖，直接用现代浏览器打开 `index.html`，或在项目目录运行：
+<img src="./docs/images/banner.jpg" alt="页间 · 小说阅读器" width="100%" />
+
+# 页间 · YeJian Reader
+
+**轻量、离线可用、基于个人 GitHub 私有仓库的多端多读者小说阅读器**
+
+[![Zero Dependencies](https://img.shields.io/badge/依赖-零构建%20%7C%20原生%20JS-476b5c?style=flat-square)](#代码结构)
+[![Formats](https://img.shields.io/badge/格式-TXT%20%7C%20Markdown%20%7C%20EPUB-659672?style=flat-square)](#核心特性)
+[![PWA Ready](https://img.shields.io/badge/PWA-支持离线安装-5b806d?style=flat-square)](#安装为应用)
+[![Sync](https://img.shields.io/badge/同步-GitHub%20私有仓库-3b6a4b?style=flat-square)](#多端同步与多读者架构)
+
+[📖 详细使用教程](./docs/GUIDE.md) · [🚀 快速开始](#快速开始) · [☁️ GitHub 同步配置](./docs/GUIDE.md#二配置-github-私有仓库同步) · [🧩 代码结构](#代码结构)
+
+</div>
+
+---
+
+## 简介
+
+**页间**是一款纯静态前端网页小说阅读器，无需后端服务器、无需数据库。所有书籍、进度、书签、排版偏好与每日阅读足迹均保存在**本地浏览器**以及**你自己的 GitHub 私有仓库**中——不同用户彼此完全物理隔离，适合个人跨设备阅读，也适合家人或好友共用同一私有书库。
+
+---
+
+## 核心特性
+
+| 模块 | 功能亮点 |
+| --- | --- |
+| **多格式阅读** | 支持 `TXT`、`Markdown`、`EPUB` 本地导入；自动识别 UTF-8 / UTF-16 / GB18030 编码并智能分章 |
+| **沉浸排版** | 纸白 / 暖纸 / 夜间三种主题；支持字号、行高、页宽、字体、首行缩进、简繁转换及沉浸模式 |
+| **便捷交互** | 触屏 / 滚轮边界二次滑动切章；目录抽屉、全书搜索、书签与划线高亮、金句书摘图导出、正文净化正则规则、摸鱼伪装快捷键 |
+| **阅读足迹** | 自动记录每日真实阅读时长，生成 26 周阅读热力图、连续阅读天数与年度统计，并随读者档案跨设备同步 |
+| **动态多读者** | 网页端自由新建、切换、重命名、删除读者档案；每位读者独立保存阅读进度、书签、偏好和足迹 |
+| **GitHub 私有云同步** | 书籍与每位读者分分支存储、SHA-256 增量核对、按需下载正文；支持**一键导出/导入配置文件**，新设备秒级接入 |
+| **番茄抓取对接** | 可选对接自建 GitHub Actions 抓取仓库，支持网页端按书号/链接/书名派发抓取与一键追更 |
+| **离线 PWA** | 支持安装为桌面/手机独立应用，已下载到本地的书籍断网亦可流畅阅读与保存进度 |
+
+---
+
+## 多端同步与多读者架构
+
+<p align="center">
+  <img src="./docs/images/sync-overview.jpg" alt="多端同步与多读者书库架构" width="92%" />
+</p>
+
+```mermaid
+flowchart LR
+  subgraph Devices["多端设备（电脑 / 手机 / 平板）"]
+    A["浏览器 A<br/>IndexedDB + localStorage"]
+    B["浏览器 B<br/>导入配置文件一键接入"]
+  end
+
+  subgraph Repo["你的 GitHub 私有仓库（数据完全归你所有）"]
+    M["sync-books 分支<br/>library-manifest.json<br/>readers-index.json<br/>books/*"]
+    R1["sync-reader-1 分支<br/>读者 1 进度 / 书签 / 足迹"]
+    R2["sync-reader-2 分支<br/>读者 2 进度 / 书签 / 足迹"]
+  end
+
+  A <-->|"Fine-grained PAT"| M
+  B <-->|"Fine-grained PAT"| M
+  A <--> R1
+  B <--> R2
+```
+
+- **数据隔离**：网页本身无中心后端，每人填写自己的 GitHub 私有仓库与访问令牌，数据仅在你的浏览器与私有仓库之间直连传输。
+- **分分支防冲突**：书库清单、书籍正文与读者目录存在 `sync-books` 分支；每位读者的数据单独存放在 `sync-reader-<id>` 分支的 `sync/readers/<id>.json`。
+- **新设备极简接入**：在已配置好的设备导出 `yejian-github-config.json`，发送给新设备直接导入，即可自动填入仓库配置、连接同步并切换到对应读者。
+
+---
+
+## 快速开始
+
+### 方式一：直接访问在线页面（推荐）
+
+打开已部署的 GitHub Pages 地址即可立即使用（详细图文步骤见 [📖 详细使用教程](./docs/GUIDE.md)）：
+
+1. **新建 GitHub 私有仓库**（勾选 `Add a README file` 初始化 `main` 分支）并创建仅授权该仓库的 Fine-grained Token。
+2. 点击右上角 **「同步 / 设置 → GitHub 配置」**，填入仓库名、分支与访问令牌，点击 **「连接并同步」**。
+3. 在 **「读者档案」** 中把默认读者改为自己的名字，或新建更多读者。
+4. 点击 **「导入书籍」** 上传 `TXT` / `MD` / `EPUB`，开始阅读。
+
+### 方式二：本地运行
+
+项目零构建、零依赖，直接用任意静态文件服务器启动即可：
 
 ```powershell
 python -m http.server 8000
 ```
 
-然后访问 <http://localhost:8000>。
+浏览器访问 <http://localhost:8000>。
 
-支持 TXT、Markdown、EPUB 导入，浏览器本地保存书籍和阅读位置；提供章节导航、字号、三种阅读主题，以及 JSON 备份导入导出。EPUB 渲染使用开源 [epub.js](https://github.com/futurepress/epub.js) 和 [JSZip](https://github.com/Stuk/jszip)，固定版本随应用保存在 `vendor/` 并预先离线缓存，只在打开 EPUB 时按需执行；第三方许可证也保存在该目录。阅读界面字体使用本地文件并随应用缓存，界面字体来自 Google Fonts，连不上时回退到系统字体且不阻塞首屏。
+---
 
-触屏阅读时，上滑到章末后，松手再上滑一次进入下一章开头；下滑到章首后，松手再下滑一次回到上一章底部。短章节或打开时已在边界，也需先滑一次，再滑第二次切章。滚轮阅读时，滚到边界后停止滚动，再向对应方向滚动一次即可切章。正文文字和阅读区空白处均可操作，支持 TXT、Markdown 和 EPUB，并保存切章后的阅读位置；第一章不能继续后退，最后一章不能继续前进，同一次滚动或滑动到达边界时不会立即切章。
+## 安装为应用（PWA）
 
-## 安装为应用
+通过 HTTPS（或 `localhost`）访问时，可在 Chrome / Edge / Safari 中将页面安装到桌面或手机主屏幕：
 
-网站通过 HTTPS 访问时，可在 Microsoft Edge 打开后，从浏览器菜单选择“应用”→“将此站点安装为应用”，或使用地址栏中的安装图标。安装后会以独立窗口运行；书架和书籍保存在浏览器本地。首次使用或升级后，先联网打开一次并等待应用资源缓存完成，此后断网也能重新打开页面、阅读本机的 TXT、Markdown 和 EPUB（包括本机尚未打开过的 EPUB）、切换章节并保存阅读位置。页面请求失败或超过 3 秒时回退到缓存，脚本、阅读组件和字体优先使用本机缓存。
+- **桌面端（Edge / Chrome）**：点击地址栏右侧「安装」图标，或菜单选择「应用 → 将此站点安装为应用」。
+- **iOS（Safari）**：点击底部「分享」按钮 → 「添加到主屏幕」。
+- **Android（Chrome / Edge）**：点击右上角菜单 → 「添加到主屏幕 / 安装应用」。
 
-“我的书架”中的书可直接离线阅读；从“云端书库”打开已下载的书也直接使用本机正文，无需连接 GitHub。尚未下载的云端书籍和 GitHub 同步仍需联网，离线阅读记录保存在本机，可在联网后同步。离线重开页面需要浏览器支持 Service Worker（HTTPS 或 localhost）且保留本站数据；直接通过 `file://` 打开时，需要本机项目文件完整。
+首次打开联网缓存完成后，**「我的书架」**中已下载的书籍可完全离线阅读并记录进度与阅读足迹，联网后自动静默同步。
 
-首次打开一本 EPUB 时会先显示正文，再在后台建立全书位置索引，因此进度百分比可能先按章节估算、随后自动校正；索引生成后会被缓存，再次打开无需重建。
+---
 
-## GitHub 同步
+## 安全与隐私说明
 
-### 两位读者共用书库
+- **最小权限原则**：建议使用 GitHub Fine-grained Personal Access Token，仅勾选你的单个私有数据仓库，权限仅开 `Contents: Read and write`（若需触发番茄抓取 Actions，额外勾选抓取仓库的 `Actions: Read and write`）。
+- **配置文件保管**：导出的 `yejian-github-config.json` 含明文访问令牌，仅限私人设备间传输，**切勿公开分享或提交到公开仓库**。
+- **同仓库读者边界**：共用同一个私有仓库的多位读者共享同一访问令牌，彼此可切换档案或管理共享书库，无独立密码隔离；请仅与信任的人共用同一数据仓库。
+- **来源安全**：由于访问令牌保存在浏览器 `localStorage`，请仅导入可信来源的 `EPUB` 文件。
 
-页面右上角可切换“纨絔”和“澪”，当前选择只保存在此设备。两人共用书籍文件、书名和作者；阅读位置、最近阅读的书、字号和主题按读者分别保存。同一位读者在不同设备上选择同一档案，即可同步自己的记录。名字可在同步设置的“读者档案”中修改，改名不影响已有记录。
-
-同步后，侧边栏的“我的书架”只显示当前设备已经下载的书；“云端书库”显示同步清单中的全部书籍。点击云端书籍才会下载正文并打开。书籍清单会缓存到本机，断网时仍可查看上次同步的目录。书架中的“移出设备”和设置中的“移出本机书籍”只删除本机正文，不删除云端书籍或任一读者的阅读记录。
-
-云端书库卡片提供“删除云端”操作。确认后会删除共享云端书籍文件、清单记录和两位读者对应的阅读记录，并传播到其他设备；只想清理当前设备时，应使用“移出设备”。
-
-升级后，本机和云端旧版进度、偏好自动归入“纨絔”，“澪”初始没有阅读记录。首次连接时，应用从设置中的基准分支（默认 `main`）创建 `sync-books`、`sync-reader-a` 和 `sync-reader-b` 三个分支，以继承现有数据。之后书籍清单和正文写入 `sync-books`，读者数据分别写入各自分支的 `sync/readers/reader-a.json` 和 `sync/readers/reader-b.json`。请让所有设备都更新到新版后再同步。
-
-删除、清空书库会影响两人，并通过同步传播到其他设备；替换书籍文件会重置两人的阅读位置。新版 JSON 备份包含书库和两份读者档案，导入会替换本机数据；旧备份的进度和设置归入“纨絔”。读者档案没有密码隔离，拥有数据仓库访问权限的人可以读取两人的数据。
-
-建议为阅读器数据创建一个专用私有 GitHub 仓库，并初始化默认分支：
-
-1. 创建私有仓库，例如 `novel-web-data`，初始化 `main` 分支。
-2. 创建 Fine-grained personal access token，只选择该仓库，并授予 Repository permissions → Contents → Read and write。
-3. 打开阅读器设置，填写 `owner/repository`、分支名和 token，点击“连接并同步”。
-
-同步文件放在仓库的 `sync/` 目录。首次同步会上传本机书籍或下载云端目录；后续用 SHA-256 内容哈希核对本机已有书籍，只传新增或内容变化的书。云端清单只保存书籍元数据和内容哈希，书籍正文按需读取；阅读进度和偏好放在各自的读者文件中。书籍与两位读者数据分别写入三个分支，以减少不同数据更新之间的冲突；同一分支上的并发写入仍通过重读和重试处理。已配置 GitHub 的设备每次打开或刷新网页时会自动静默同步一次，仍可点击“同步”或“连接并同步”手动同步；遇到跨页面锁或云端并发更新时会在 2 秒后重试。自动同步不弹提示，失败时可在同步设置中查看状态。真正从云端删除书籍仍使用清单删除标记传播到其他设备；移出本机不会产生删除标记。
-
-每台设备首次都要填写同一个仓库和 token，之后凭据会保存在该设备浏览器中，供启动时自动同步使用；阅读中需要立即同步时可手动点击同步按钮。token 保存在当前浏览器的 `localStorage`，可以被此网站运行的脚本读取；不要把它写进源码或提交到仓库。为 token 设置到期时间并限制到专用私有仓库。删除文件会产生新的 Git 提交，旧版本仍留在仓库历史中。本机 IndexedDB 仍是阅读时的数据来源；首次在新设备同步需要下载书籍。JSON 导出/导入仍可用于额外备份。
-
-GitHub API 在不同网络环境下的连接速度可能不同；Contents API 单文件上限为 100 MB，EPUB 编码后的备份超过此大小会上传失败。
+---
 
 ## 代码结构
 
-项目使用普通 JavaScript 脚本模块，无需安装依赖或构建。`index.html` 按顺序加载各模块，`app.js` 创建应用状态、装配模块并绑定页面事件。
+项目采用原生 JavaScript 模块（挂载在 `window.YeJian` 命名空间），无构建步骤。`index.html` 按顺序加载脚本，`app.js` 装配状态与事件。
 
 | 文件 | 职责 |
 | --- | --- |
-| `js/model.js` | 书籍与读者合并规则、文本解析、备份编码和内容哈希 |
-| `js/storage.js` | IndexedDB、localStorage 和旧设置读取 |
-| `js/profiles.js` | 读者进度、档案保存和旧数据迁移 |
-| `js/ui.js` | 书架、云端目录、设置和状态提示 |
-| `js/reader.js` | 选择阅读适配器、主题和字号入口、共享手势及阅读器生命周期 |
-| `js/reader-text.js` | TXT/Markdown 章节渲染、章节导航、滚动位置保存与恢复 |
-| `js/reader-epub.js` | EPUB 解析、目录与 CFI 定位、iframe 样式和资源清理 |
-| `js/github.js` | 使用一次操作的仓库与令牌快照调用 GitHub API |
-| `js/sync-model.js` | 生成同步计划、合并正文与书籍信息、删除标记和读者记录的纯数据规则 |
-| `js/sync.js` | 执行同步计划、网络和本地读写、跨页面锁、冲突重试、下载和云端删除 |
-| `js/library.js` | 导入、编辑、移出本机、打开书籍和备份操作 |
+| `app.js` | 应用入口、全局状态、读者增删改切、配置文件导出导入及事件绑定 |
+| `js/model.js` | 书籍/读者/阅读足迹数据模型、合并规则、TXT 分章、备份编解码与 SHA-256 哈希 |
+| `js/storage.js` | IndexedDB（`books` / `bookContents` 分表存储）与 localStorage 持久化 |
+| `js/profiles.js` | 读者进度、书签、置顶、阅读足迹读写与旧数据迁移 |
+| `js/ui.js` | 书架、云端目录（按导入时间倒序）、动态读者列表与设置弹窗渲染 |
+| `js/reader.js` | 阅读器统一调度、主题/字号/排版控制、边界手势切章与生命周期管理 |
+| `js/reader-text.js` | TXT / Markdown 正文渲染、章节导航与滚动位置恢复 |
+| `js/reader-epub.js` | 基于 `epub.js` 的 EPUB 解析、目录与 CFI 定位 |
+| `js/reader-drawer.js` | 目录、全书搜索、书签与正文净化规则抽屉 |
+| `js/heatmap.js` | 真实时间戳阅读计时器、跨午夜切分与 26 周阅读足迹热力图 |
+| `js/quote-card.js` | 选中段落生成书摘金句图片 |
+| `js/boss-key.js` | 摸鱼伪装快捷键与伪装工作文档页面 |
+| `js/text-tools.js` | 简繁转换与正则正文净化过滤 |
+| `js/github.js` | GitHub Contents / Refs / Actions REST API 封装 |
+| `js/sync-model.js` | 书库同步计划、读者索引合并、墓碑与变更判定的纯函数层 |
+| `js/sync.js` | 多端同步执行器、跨标签页锁、冲突重试、旧分支自动兼容与番茄抓取调度 |
+| `js/library.js` | 书籍导入、编辑、移出本机与全量 JSON 备份导入导出 |
+| `sw.js` | PWA Service Worker 离线缓存 |
 
-IndexedDB 使用 `yejian-reader` 版本 2：`books` 保存书籍信息和章节数，`bookContents` 保存 TXT 正文或 EPUB 文件及定位缓存。旧版完整书籍会在一次升级事务中自动拆分，原有读者进度继续保留；升级失败时事务会回滚。升级时需关闭其他仍使用旧数据库的阅读器页面。
+> **开发提示**：新增或修改静态资源时，请同步更新 `index.html` 中的 `?v=` 版本号与 `sw.js` 中的 `CACHE_NAME` 和 `APP_FILES`，以刷新离线缓存。
 
-书架和搜索只读取书籍信息，打开书籍时加载对应正文；正常启动不再重写整库。同步使用已缓存的内容哈希，只有需要计算哈希或上传正文时才读取本机正文，只写入实际变化的书籍。JSON 备份仍导出完整正文，备份版本 2、云端清单版本 3 和三个同步分支沿用原有格式。
+---
 
-阅读位置先更新内存，连续滚动及 EPUB 定位最多每 500 毫秒合并保存一次；切章、切书、切读者、导出备份、开始同步、页面隐藏或离开页面时立即保存。模块通过参数传入状态和依赖，阅读器临时状态与同步运行状态分别保存在模块内部。
+## 开源参考与第三方库
 
-同步规则模块不访问网络、存储或页面，时间由调用方传入；`sync.js` 取得传输结果后再调用规则模块生成最终书库。TXT 和 EPUB 适配器各自管理章节与异步恢复状态，通过 `open`、`close`、`selectChapter`、`moveChapter` 等接口接入统一阅读器；应用其他模块通过 `reading.saveProgress()` 保存当前格式的进度。
-
-新增或修改入口脚本时，应同步更新 `index.html` 与 `sw.js` 中的资源清单及缓存版本，让 PWA 离线缓存包含所有模块。
-
-## 开源参考
-
-界面与导入、章节导航等常见阅读器交互参考了 GitHub 上的项目搜索结果：
-
-- [wallfacer-web/novel_reader_for-Chinese](https://github.com/wallfacer-web/novel_reader_for-Chinese)
-- [MrXnneHang/English-Novel-WebReader](https://github.com/MrXnneHang/English-Novel-WebReader)
-- [futurepress/epub.js](https://github.com/futurepress/epub.js)
-
-此项目未复制上述阅读器的实现代码。蓝奏云尚未接入：目前能检索到的是非官方第三方接口，可靠性和浏览器端授权方式都不足以作为默认同步方案。
+- [epub.js](https://github.com/futurepress/epub.js) / [JSZip](https://github.com/Stuk/jszip)：保存在 `vendor/` 目录（含对应许可证），仅打开 EPUB 时按需执行。
+- 界面与交互灵感参考：[wallfacer-web/novel_reader_for-Chinese](https://github.com/wallfacer-web/novel_reader_for-Chinese)、[MrXnneHang/English-Novel-WebReader](https://github.com/MrXnneHang/English-Novel-WebReader)。

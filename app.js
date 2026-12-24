@@ -1,15 +1,15 @@
 (() => {
   const storage = window.YeJian.createStorage();
-  const state = { books: [], cloudCatalog: { version: 3, updatedAt: 0, books: [], deleted: [] }, activeCloudFolder: null, activeBookId: "", readers: {}, activeReaderId: storage.loadActiveReader(), fontSize: 18, activeTheme: "paper", libraryRevision: 0, libraryLoaded: false };
+  const state = { books: [], cloudCatalog: { version: 3, updatedAt: 0, books: [], deleted: [] }, activeCloudFolder: null, activeBookId: "", readers: {}, activeReaderId: storage.loadActiveReader(), preferredReaderId: "", fontSize: 18, activeTheme: "paper", libraryRevision: 0, libraryLoaded: false };
   const profiles = window.YeJian.createProfiles({ state, storage });
   const view = window.YeJian.createUi({ state, storage, profiles });
   const reading = window.YeJian.createReader({ state, storage, profiles, view });
   const library = window.YeJian.createLibrary({ state, storage, profiles, view, reading, onReaderChanged: applyReader });
   const sync = window.YeJian.createSync({ state, storage, profiles, view, reading, onSelectBook: library.selectBook });
-  const heatmap = window.YeJian.createHeatmap({ storage, view });
+  const heatmap = window.YeJian.createHeatmap({ storage, profiles, view });
   const bossKey = window.YeJian.createBossKey({ state, profiles, view });
   let switchingReader = false;
-  const { normalizeReader, isLegacyDemoBook, isLegacyDemoDescriptor, DEMO_BOOK_ID, READER_DEFAULTS, READING_FIELDS } = window.YeJian.model;
+  const { normalizeReader, emptyReader, isLegacyDemoBook, isLegacyDemoDescriptor, DEMO_BOOK_ID, DEFAULT_READER, READING_FIELDS, isValidReaderId, createReaderId } = window.YeJian.model;
   const saveReaders = () => profiles.saveReaders();
   const $ = (selector) => document.querySelector(selector);
 
@@ -30,6 +30,7 @@
     };
     setSwitchDisabled(true);
     try {
+      heatmap.flushSeconds();
       await reading.saveProgress();
       reading.close();
       view.setView("library");
@@ -38,12 +39,110 @@
       applyReader();
       view.renderShelf();
       view.renderCollection();
+      heatmap.render();
       $("#crumb-title").textContent = "共用书库";
       view.notify(`已切换到${state.readers[id].name}`);
     } finally {
       switchingReader = false;
       setSwitchDisabled(false);
     }
+  }
+
+  async function createReader() {
+    const input = $("#new-reader-name");
+    const name = (input?.value || "").trim();
+    if (!name) { view.notify("请输入新读者名字"); return; }
+    let id = createReaderId();
+    while (state.readers[id]) id = createReaderId();
+    const now = Date.now();
+    state.readers[id] = emptyReader({ id, name, createdAt: now });
+    state.readers[id].nameUpdatedAt = now;
+    saveReaders();
+    if (input) input.value = "";
+    await switchReader(id);
+    view.notify(`已新建读者“${name}”`);
+  }
+
+  async function deleteCurrentReader() {
+    const ids = Object.keys(state.readers);
+    if (ids.length <= 1) { view.notify("至少需要保留一位读者"); return; }
+    const current = state.readers[state.activeReaderId];
+    if (!current) return;
+    if (!confirm(`确定删除读者“${current.name}”？\n\n这会移除该读者的阅读进度、书签、设置和阅读足迹（同步后也会从私有仓库目录移除），不会影响共享书库和其他读者。`)) return;
+    const nextId = ids.find((id) => id !== current.id);
+    heatmap.flushSeconds();
+    await reading.saveProgress();
+    reading.close();
+    view.setView("library");
+    const deleted = storage.loadDeletedReaders();
+    deleted[current.id] = Date.now();
+    storage.saveDeletedReaders(deleted);
+    delete state.readers[current.id];
+    state.activeReaderId = nextId;
+    storage.saveActiveReader(nextId);
+    saveReaders();
+    applyReader();
+    view.renderShelf();
+    view.renderCollection();
+    heatmap.render();
+    view.updateSettingsSummary();
+    view.notify(`已删除读者“${current.name}”`);
+  }
+
+  function exportGitHubConfigFile() {
+    const form = view.readGitHubConfig();
+    const saved = storage.loadGitHubConfig();
+    const repository = form.repository || saved.repository;
+    const token = form.token || saved.token;
+    const sourceBranch = form.sourceBranch || saved.sourceBranch || "main";
+    const crawlerRepo = form.crawlerRepo || saved.crawlerRepo || "";
+    if (!repository || !token) {
+      view.notify("请先填写私有仓库和访问令牌后再导出");
+      return;
+    }
+    const payload = {
+      type: "yejian-github-config",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      repository,
+      sourceBranch,
+      crawlerRepo,
+      token,
+      activeReaderId: state.activeReaderId
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "yejian-github-config.json";
+    link.click();
+    URL.revokeObjectURL(link.href);
+    view.notify("配置文件已导出");
+  }
+
+  async function importGitHubConfigFile(file) {
+    let data;
+    try {
+      data = JSON.parse(await file.text());
+    } catch {
+      throw new Error("配置文件不是有效的 JSON");
+    }
+    const repository = String(data?.repository || "").trim();
+    const token = String(data?.token || "").trim();
+    const sourceBranch = String(data?.sourceBranch || "main").trim() || "main";
+    const crawlerRepo = String(data?.crawlerRepo || "").trim();
+    const activeReaderId = String(data?.activeReaderId || "").trim();
+    if (!repository || !token || !/^[^/]+\/[^/]+$/.test(repository)) {
+      throw new Error("配置文件缺少有效的私有仓库或访问令牌");
+    }
+    storage.saveGitHubConfig({ repository, token, sourceBranch, crawlerRepo });
+    $("#github-repository").value = repository;
+    $("#github-branch").value = sourceBranch;
+    $("#github-crawler-repo").value = crawlerRepo;
+    $("#github-token").value = token;
+    if (isValidReaderId(activeReaderId)) state.preferredReaderId = activeReaderId;
+    view.updateSettingsSummary();
+    view.notify("配置已导入，正在连接并同步…");
+    await sync.run();
   }
 
   function bindEvents() {
@@ -123,6 +222,20 @@
       saveReaders();
       view.renderReaders();
       view.notify("读者名字已保存");
+    });
+    $("#create-reader")?.addEventListener("click", () => createReader().catch((error) => view.notify(error.message)));
+    $("#new-reader-name")?.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        createReader().catch((error) => view.notify(error.message));
+      }
+    });
+    $("#delete-reader")?.addEventListener("click", () => deleteCurrentReader().catch((error) => view.notify(error.message)));
+    $("#github-config-export")?.addEventListener("click", exportGitHubConfigFile);
+    $("#github-config-import")?.addEventListener("click", () => $("#github-config-input")?.click());
+    $("#github-config-input")?.addEventListener("change", (event) => {
+      const file = event.target.files?.[0];
+      if (file) importGitHubConfigFile(file).catch((error) => view.notify(error.message)).finally(() => { event.target.value = ""; });
     });
     reading.bindEvents();
     bossKey.bindEvents();
@@ -232,7 +345,17 @@
     }
     const stored = storage.loadReaders() || {};
     state.cloudCatalog = storage.loadCloudCatalog();
-    for (const defaults of READER_DEFAULTS) state.readers[defaults.id] = normalizeReader(stored[defaults.id], defaults);
+    const storedEntries = Object.entries(stored).filter(([id, val]) => isValidReaderId(id) && val && typeof val === "object");
+    if (storedEntries.length) {
+      for (const [id, val] of storedEntries) state.readers[id] = normalizeReader(val, { id, name: val.name || id });
+    } else {
+      state.readers[DEFAULT_READER.id] = emptyReader(DEFAULT_READER);
+    }
+    if (!state.readers[state.activeReaderId]) {
+      state.activeReaderId = Object.keys(state.readers)[0];
+      storage.saveActiveReader(state.activeReaderId);
+    }
+    profiles.migrateLegacyReadingStats();
     applyReader();
     view.renderShelf();
     reading.setTheme(state.activeTheme, false);

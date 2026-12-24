@@ -25,7 +25,7 @@ window.YeJian.createGithub = function ({ repository, token, storage }) {
     if (response.ok) return;
     if (response.status !== 404) throw new Error(`读取 GitHub 分支失败 (${response.status})`);
     const sourceResponse = await fetch(githubRefUrl(sourceBranch), { headers });
-    if (!sourceResponse.ok) throw new Error(`找不到用于初始化同步分支的基准分支“${sourceBranch}”`);
+    if (!sourceResponse.ok) throw new Error(`找不到基准分支“${sourceBranch}”，请在新建私有仓库时勾选初始化 README（或先创建 ${sourceBranch} 分支）`);
     const source = await sourceResponse.json();
     const [owner, name] = repository.split("/");
     response = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/git/refs`, {

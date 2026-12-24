@@ -33,12 +33,14 @@ window.YeJian.createBossKey = function ({ state, profiles, view }) {
     const screen = $("#boss-screen");
     if (screen) screen.hidden = !active;
     if (active) {
+      window.dispatchEvent(new CustomEvent("yejian:flush-stats"));
       setPageTitle(fakeTitle, "工作备忘");
       requestAnimationFrame(() => setPageTitle(fakeTitle, "工作备忘"));
       if (iconEl) iconEl.setAttribute("href", fakeIcon);
     } else {
       setPageTitle(originalTitle, originalAppName);
       if (iconEl) iconEl.setAttribute("href", originalIcon);
+      window.dispatchEvent(new CustomEvent("yejian:view-change", { detail: { view: view.isReading() ? "reader" : view.isCloud() ? "cloud" : "library" } }));
     }
   }
 

@@ -1,33 +1,95 @@
 window.YeJian = { model: (() => {
   const GITHUB_MANIFEST_PATH = "sync/library-manifest.json";
+  const GITHUB_READERS_INDEX_PATH = "sync/readers-index.json";
   const GITHUB_BOOKS_BRANCH = "sync-books";
-  const READER_BRANCHES = { "reader-a": "sync-reader-a", "reader-b": "sync-reader-b" };
   const DEMO_BOOK_ID = "sample-mist-port";
   const DEMO_TOMBSTONE_AT = 4102444800000;
   const LOCAL_FOLDER = "本地";
-  const READER_DEFAULTS = [{ id: "reader-a", name: "纨絔" }, { id: "reader-b", name: "澪" }];
+  const DEFAULT_READER = { id: "default", name: "默认读者" };
+  const LEGACY_READER_IDS = ["reader-a", "reader-b"];
   const READING_FIELDS = ["progress", "scrollProgress", "cfi", "progressUpdatedAt", "lastOpenedAt"];
 
-  function emptyReader({ id, name }) {
+  function isValidReaderId(id) {
+    return /^[a-z0-9][a-z0-9-]{0,48}$/.test(String(id || ""));
+  }
+
+  function createReaderId() {
+    const rand = typeof crypto !== "undefined" && crypto.getRandomValues
+      ? [...crypto.getRandomValues(new Uint8Array(4))].map((b) => b.toString(36).padStart(2, "0")).join("").slice(0, 8)
+      : Math.random().toString(36).slice(2, 10);
+    return `reader-${rand}`;
+  }
+
+  function readerBranchName(readerId) {
+    const id = String(readerId || "").trim();
+    return id.startsWith("reader-") ? `sync-${id}` : `sync-reader-${id}`;
+  }
+
+  function readerFilePath(readerId) {
+    return `sync/readers/${String(readerId || "").trim()}.json`;
+  }
+
+  function isEmptyPlaceholderReader(reader) {
+    if (!reader || reader.id !== DEFAULT_READER.id) return false;
+    return !reader.nameUpdatedAt
+      && !reader.settingsUpdatedAt
+      && !reader.activeBookId
+      && !Object.keys(reader.books || {}).length
+      && !Object.keys(reader.readingStats || {}).length;
+  }
+
+  function normalizeReadingStats(raw) {
+    const stats = {};
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return stats;
+    for (const key of Object.keys(raw).sort()) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) continue;
+      const secs = Math.round(Number(raw[key]) || 0);
+      if (Number.isFinite(secs) && secs > 0) stats[key] = secs;
+    }
+    return stats;
+  }
+
+  function mergeReadingStats(localStats, remoteStats) {
+    const a = normalizeReadingStats(localStats);
+    const b = normalizeReadingStats(remoteStats);
+    const merged = {};
+    for (const key of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
+      const secs = Math.max(a[key] || 0, b[key] || 0);
+      if (secs > 0) merged[key] = secs;
+    }
+    return merged;
+  }
+
+  function emptyReader({ id, name, createdAt = 0 } = DEFAULT_READER) {
     return {
-      id, name, nameUpdatedAt: 0,
+      id: isValidReaderId(id) ? id : DEFAULT_READER.id,
+      name: typeof name === "string" && name.trim() ? name.trim() : DEFAULT_READER.name,
+      createdAt: Number(createdAt) || 0,
+      nameUpdatedAt: 0,
       settings: {
         fontSize: 18, theme: "paper",
         lineHeight: 2.1, pageWidth: 696, fontFamily: "reading",
         textIndent: true, t2s: "none", replaceRules: [], bossKey: "Alt+B"
       },
-      settingsUpdatedAt: 0, activeBookId: "", activeBookUpdatedAt: 0, books: {}
+      settingsUpdatedAt: 0, activeBookId: "", activeBookUpdatedAt: 0, books: {}, readingStats: {}
     };
   }
 
-  function normalizeReader(stored, defaults) {
-    const base = emptyReader(defaults);
+  function normalizeReader(stored, defaults = DEFAULT_READER) {
+    const fallback = {
+      id: isValidReaderId(defaults?.id) ? defaults.id : (isValidReaderId(stored?.id) ? stored.id : DEFAULT_READER.id),
+      name: typeof defaults?.name === "string" && defaults.name.trim() ? defaults.name.trim() : DEFAULT_READER.name,
+      createdAt: Number(defaults?.createdAt) || 0
+    };
+    const base = emptyReader(fallback);
     if (!stored || typeof stored !== "object") return base;
     return {
-      ...base, ...stored, id: defaults.id,
-      name: typeof stored.name === "string" && stored.name.trim() ? stored.name : base.name,
+      ...base, ...stored, id: base.id,
+      createdAt: Number(stored.createdAt) || base.createdAt || 0,
+      name: typeof stored.name === "string" && stored.name.trim() ? stored.name.trim() : base.name,
       settings: { ...base.settings, ...(stored.settings && typeof stored.settings === "object" ? stored.settings : {}) },
-      books: stored.books && typeof stored.books === "object" && !Array.isArray(stored.books) ? stored.books : {}
+      books: stored.books && typeof stored.books === "object" && !Array.isArray(stored.books) ? stored.books : {},
+      readingStats: normalizeReadingStats(stored.readingStats)
     };
   }
 
@@ -66,7 +128,11 @@ window.YeJian = { model: (() => {
         lastOpenedAt: sameEpoch ? Math.max(a?.lastOpenedAt || 0, b?.lastOpenedAt || 0) : chosen.lastOpenedAt || 0
       };
     }
-    return { id: local.id, name: name.name, nameUpdatedAt: name.nameUpdatedAt || 0, settings: settings.settings, settingsUpdatedAt: settings.settingsUpdatedAt || 0, activeBookId: active.activeBookId || "", activeBookUpdatedAt: active.activeBookUpdatedAt || 0, books: states };
+    const readingStats = mergeReadingStats(local.readingStats, remote.readingStats);
+    const localCreated = Number(local.createdAt) || 0;
+    const remoteCreated = Number(remote.createdAt) || 0;
+    const createdAt = localCreated && remoteCreated ? Math.min(localCreated, remoteCreated) : (localCreated || remoteCreated);
+    return { id: local.id, name: name.name, createdAt, nameUpdatedAt: name.nameUpdatedAt || 0, settings: settings.settings, settingsUpdatedAt: settings.settingsUpdatedAt || 0, activeBookId: active.activeBookId || "", activeBookUpdatedAt: active.activeBookUpdatedAt || 0, books: states, readingStats };
   }
 
   function activeBook(state) {
@@ -233,5 +299,5 @@ window.YeJian = { model: (() => {
     };
   }
 
-  return { GITHUB_MANIFEST_PATH, GITHUB_BOOKS_BRANCH, READER_BRANCHES, DEMO_BOOK_ID, DEMO_TOMBSTONE_AT, LOCAL_FOLDER, READER_DEFAULTS, READING_FIELDS, emptyReader, normalizeReader, isLegacyDemoBook, isLegacyDemoDescriptor, mergeReader, activeBook, cloudDescriptor, isLocalBook, bookMetadata, normalizeTextChapters, flattenToc, decodeTextFile, splitIntoChapters, encodeBackup, decodeBackup, cloudContent, isCloudContent, contentHash, bookContentHash, bookFolder, cloudBookPath, bookDescriptor, mergeDescriptor };
+  return { GITHUB_MANIFEST_PATH, GITHUB_READERS_INDEX_PATH, GITHUB_BOOKS_BRANCH, DEMO_BOOK_ID, DEMO_TOMBSTONE_AT, LOCAL_FOLDER, DEFAULT_READER, LEGACY_READER_IDS, READING_FIELDS, isValidReaderId, createReaderId, readerBranchName, readerFilePath, isEmptyPlaceholderReader, emptyReader, normalizeReader, normalizeReadingStats, mergeReadingStats, isLegacyDemoBook, isLegacyDemoDescriptor, mergeReader, activeBook, cloudDescriptor, isLocalBook, bookMetadata, normalizeTextChapters, flattenToc, decodeTextFile, splitIntoChapters, encodeBackup, decodeBackup, cloudContent, isCloudContent, contentHash, bookContentHash, bookFolder, cloudBookPath, bookDescriptor, mergeDescriptor };
 })() };

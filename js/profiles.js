@@ -1,5 +1,5 @@
 window.YeJian.createProfiles = function ({ state, storage }) {
-  const { emptyReader, mergeReader, READER_DEFAULTS, READING_FIELDS } = window.YeJian.model;
+  const { emptyReader, mergeReader, normalizeReadingStats, mergeReadingStats, DEFAULT_READER, READING_FIELDS } = window.YeJian.model;
   let saveTimer = null;
   let progressDirty = false;
 
@@ -15,7 +15,9 @@ window.YeJian.createProfiles = function ({ state, storage }) {
   }
 
   function migrateLegacyData(rows, settings, settingsUpdatedAt = 0, savedBookId = "") {
-    const legacy = emptyReader(READER_DEFAULTS[0]);
+    const targetId = state.readers[state.activeReaderId]?.id || Object.keys(state.readers)[0] || DEFAULT_READER.id;
+    const targetName = state.readers[targetId]?.name || DEFAULT_READER.name;
+    const legacy = emptyReader({ id: targetId, name: targetName });
     if (settings) {
       legacy.settings = { fontSize: Number(settings.fontSize) || 18, theme: settings.theme || "paper" };
       legacy.settingsUpdatedAt = Number(settingsUpdatedAt) || 1;
@@ -109,5 +111,34 @@ window.YeJian.createProfiles = function ({ state, storage }) {
     return next;
   }
 
-  return { migrateLegacyData, readingState, updateReadingState, saveReaders, flushReadingState, getBookmarks, addBookmark, removeBookmark, isPinned, togglePinned };
+  function getReadingStats(readerId = state.activeReaderId) {
+    return normalizeReadingStats(state.readers[readerId]?.readingStats);
+  }
+
+  function addReadingSeconds(seconds, date = new Date(), readerId = state.activeReaderId) {
+    const secs = Math.round(Number(seconds) || 0);
+    if (!Number.isFinite(secs) || secs <= 0) return;
+    const reader = state.readers[readerId];
+    if (!reader) return;
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
+    const key = `${y}-${m}-${d}`;
+    const stats = normalizeReadingStats(reader.readingStats);
+    stats[key] = (stats[key] || 0) + secs;
+    reader.readingStats = normalizeReadingStats(stats);
+    saveReaders();
+  }
+
+  function migrateLegacyReadingStats() {
+    const legacy = normalizeReadingStats(storage.loadReadingStats());
+    if (!Object.keys(legacy).length) return;
+    const reader = state.readers[state.activeReaderId];
+    if (!reader) return;
+    reader.readingStats = mergeReadingStats(reader.readingStats, legacy);
+    saveReaders();
+    storage.saveReadingStats({});
+  }
+
+  return { migrateLegacyData, readingState, updateReadingState, saveReaders, flushReadingState, getBookmarks, addBookmark, removeBookmark, isPinned, togglePinned, getReadingStats, addReadingSeconds, migrateLegacyReadingStats };
 };

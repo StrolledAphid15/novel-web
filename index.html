@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!-- 外部字体不阻塞首屏：先以 media="print" 挂起，加载完成后再启用；连不上时直接使用系统字体。 -->
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;450;500;600;700&family=Noto+Serif+SC:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <link rel="stylesheet" href="./styles.css?v=1.11.2" />
+    <link rel="stylesheet" href="./styles.css?v=2.0.0" />
     <!-- EPUB 依赖随应用离线缓存，只在打开 EPUB 时按需加载。 -->
   </head>
   <body>
@@ -315,6 +315,12 @@
           </div>
           <div class="settings-subpage-actions">
             <button class="primary-button settings-submit-btn" id="github-sync" type="button">连接并同步</button>
+            <div class="settings-action-row">
+              <button class="outline-button" id="github-config-export" type="button">导出配置文件</button>
+              <button class="outline-button" id="github-config-import" type="button">导入配置文件</button>
+              <input id="github-config-input" type="file" accept=".json,application/json" hidden />
+            </div>
+            <div class="field-help">导出的配置文件包含仓库地址、分支、抓取仓库和访问令牌，可直接发送给其他设备导入接入，请勿公开分享。</div>
           </div>
         </div>
 
@@ -326,15 +332,26 @@
             </div>
             <div class="settings-field">
               <label class="field-label" for="reader-name">当前读者名字</label>
-              <input class="text-field" id="reader-name" maxlength="20" placeholder="输入读者名字" autocomplete="off" />
+              <div class="settings-inline-row">
+                <input class="text-field" id="reader-name" maxlength="20" placeholder="输入读者名字" autocomplete="off" />
+                <button class="primary-button" id="rename-reader" type="button">保存</button>
+                <button class="outline-button danger-outline-btn" id="delete-reader" type="button">删除</button>
+              </div>
             </div>
           </div>
-          <div class="settings-subpage-actions">
-            <button class="primary-button settings-submit-btn" id="rename-reader" type="button">保存名字</button>
+          <div class="settings-form-card">
+            <div class="settings-field">
+              <label class="field-label" for="new-reader-name">新建读者档案</label>
+              <div class="settings-inline-row">
+                <input class="text-field" id="new-reader-name" maxlength="20" placeholder="输入新读者名字" autocomplete="off" />
+                <button class="primary-button" id="create-reader" type="button">新建</button>
+              </div>
+              <div class="field-help">新建的读者会拥有独立的阅读进度、书签、偏好设置和阅读足迹，同步后单独存放在私有仓库的独立分支中。</div>
+            </div>
           </div>
         </div>
       </div>
-      <div class="dialog-footer"><span>页间 · 版本 1.10.10</span><button class="text-button" id="clear-library">移出本机书籍</button></div>
+      <div class="dialog-footer"><span>页间 · 版本 2.0.0</span><button class="text-button" id="clear-library">移出本机书籍</button></div>
     </dialog>
 
     <dialog class="settings-dialog edit-book-dialog" id="edit-book-dialog">
@@ -347,7 +364,7 @@
           <label class="field-label" for="edit-book-folder">文件夹分类</label><input class="text-field" id="edit-book-folder" list="folder-suggestions" maxlength="60" placeholder="本地 / 番茄 / 自定义分类" />
           <datalist id="folder-suggestions"><option value="本地"></option><option value="番茄"></option><option value="连载追更"></option><option value="完结收藏"></option></datalist>
           <label class="field-label" for="replace-book-file">替换书籍文件</label><input class="text-field file-field" id="replace-book-file" type="file" accept=".txt,.md,.markdown,.epub" />
-          <div class="field-help">选择新文件后会替换共用书籍内容，并重置两位读者的阅读位置；留空则只修改共用的书名和作者。</div>
+          <div class="field-help">选择新文件后会替换共用书籍内容，并重置所有读者的阅读位置；留空则只修改共用的书名和作者。</div>
         </div>
         <div class="dialog-footer"><button class="outline-button" type="button" id="cancel-edit-book">取消</button><button class="primary-button" type="submit">保存</button></div>
       </form>
@@ -429,22 +446,22 @@ Response 200:
       </main>
     </section>
 
-    <script src="./js/model.js?v=1.11.2" defer></script>
-    <script src="./js/text-tools.js?v=1.11.2" defer></script>
-    <script src="./js/storage.js?v=1.11.2" defer></script>
-    <script src="./js/profiles.js?v=1.11.2" defer></script>
-    <script src="./js/ui.js?v=1.11.2" defer></script>
-    <script src="./js/reader-text.js?v=1.11.2" defer></script>
-    <script src="./js/reader-epub.js?v=1.11.2" defer></script>
-    <script src="./js/reader-drawer.js?v=1.11.2" defer></script>
-    <script src="./js/quote-card.js?v=1.11.2" defer></script>
-    <script src="./js/heatmap.js?v=1.11.2" defer></script>
-    <script src="./js/boss-key.js?v=1.11.2" defer></script>
-    <script src="./js/reader.js?v=1.11.2" defer></script>
-    <script src="./js/github.js?v=1.11.2" defer></script>
-    <script src="./js/sync-model.js?v=1.11.2" defer></script>
-    <script src="./js/sync.js?v=1.11.2" defer></script>
-    <script src="./js/library.js?v=1.11.2" defer></script>
-    <script src="./app.js?v=1.11.2" defer></script>
+    <script src="./js/model.js?v=2.0.0" defer></script>
+    <script src="./js/text-tools.js?v=2.0.0" defer></script>
+    <script src="./js/storage.js?v=2.0.0" defer></script>
+    <script src="./js/profiles.js?v=2.0.0" defer></script>
+    <script src="./js/ui.js?v=2.0.0" defer></script>
+    <script src="./js/reader-text.js?v=2.0.0" defer></script>
+    <script src="./js/reader-epub.js?v=2.0.0" defer></script>
+    <script src="./js/reader-drawer.js?v=2.0.0" defer></script>
+    <script src="./js/quote-card.js?v=2.0.0" defer></script>
+    <script src="./js/heatmap.js?v=2.0.0" defer></script>
+    <script src="./js/boss-key.js?v=2.0.0" defer></script>
+    <script src="./js/reader.js?v=2.0.0" defer></script>
+    <script src="./js/github.js?v=2.0.0" defer></script>
+    <script src="./js/sync-model.js?v=2.0.0" defer></script>
+    <script src="./js/sync.js?v=2.0.0" defer></script>
+    <script src="./js/library.js?v=2.0.0" defer></script>
+    <script src="./app.js?v=2.0.0" defer></script>
   </body>
 </html>

@@ -1,6 +1,6 @@
 window.YeJian.createSync = function ({ state, storage, profiles, view, reading, onSelectBook }) {
-  const { cloudContent, isCloudContent, isLegacyDemoBook, isLegacyDemoDescriptor, contentHash, bookContentHash, bookMetadata, cloudBookPath, GITHUB_MANIFEST_PATH, GITHUB_BOOKS_BRANCH, READER_BRANCHES, READER_DEFAULTS } = window.YeJian.model;
-  const { mergeTombstones, planBookSync, planLibrarySync, mergeLibraryResults, mergeReaderState, readerChanged, planReaderCleanup, createManifest, manifestChanged, localChanges } = window.YeJian.syncModel;
+  const { cloudContent, isCloudContent, isLegacyDemoBook, isLegacyDemoDescriptor, contentHash, bookContentHash, bookMetadata, cloudBookPath, GITHUB_MANIFEST_PATH, GITHUB_READERS_INDEX_PATH, GITHUB_BOOKS_BRANCH, LEGACY_READER_IDS, readerBranchName, readerFilePath, normalizeReader, isEmptyPlaceholderReader } = window.YeJian.model;
+  const { mergeTombstones, planBookSync, planLibrarySync, mergeLibraryResults, mergeReaderState, readerChanged, createManifest, manifestChanged, localChanges, mergeReadersIndex, readersIndexChanged } = window.YeJian.syncModel;
   const activeBook = () => window.YeJian.model.activeBook(state);
   const cloudDescriptor = (id) => window.YeJian.model.cloudDescriptor(state, id);
   const isLocalBook = (id) => window.YeJian.model.isLocalBook(state, id);
@@ -120,7 +120,7 @@ window.YeJian.createSync = function ({ state, storage, profiles, view, reading, 
   async function removeCloudBook(id) {
     const descriptor = cloudDescriptor(id);
     if (!descriptor) throw new Error("云端书籍目录中没有这本书");
-    if (!confirm(`从共享云端书库永久删除《${descriptor.title}》？\n\n这会删除云端书籍文件，并从所有设备移除这本书，同时删除两位读者对应的阅读记录。`)) return;
+    if (!confirm(`从共享云端书库永久删除《${descriptor.title}》？\n\n这会删除云端书籍文件，并从所有设备移除这本书，同时删除所有读者对应的阅读记录。`)) return;
     if (!storage.loadGitHubConfig().repository || !storage.loadGitHubConfig().token) throw new Error("请先在同步设置中连接 GitHub");
     const deleted = storage.loadDeletedBooks();
     storage.saveDeletedBooks([...new Set([...deleted, id])]);
@@ -132,30 +132,52 @@ window.YeJian.createSync = function ({ state, storage, profiles, view, reading, 
     view.notify(`《${descriptor.title}》已从云端删除`);
   }
 
-  async function syncReader(client, readerId, branch, remote, revision, removedIds) {
-    const snapshot = JSON.parse(JSON.stringify(mergeReaderState(state.readers[readerId], remote?.value, removedIds)));
+  async function syncReader(client, readerId, branch, remote, revision, removedIds, fallbackEntry = null) {
+    window.dispatchEvent(new CustomEvent("yejian:flush-stats"));
+    const localBase = state.readers[readerId] || normalizeReader(remote?.value, {
+      id: readerId,
+      name: fallbackEntry?.name || remote?.value?.name || readerId,
+      createdAt: fallbackEntry?.createdAt || remote?.value?.createdAt || 0
+    });
+    const snapshot = JSON.parse(JSON.stringify(mergeReaderState(localBase, remote?.value, removedIds)));
     if (readerChanged(snapshot, remote?.value)) {
-      await client.writeGitHubJson(`sync/readers/${readerId}.json`, snapshot, branch, remote?.sha || null);
+      await client.writeGitHubJson(readerFilePath(readerId), snapshot, branch, remote?.sha || null);
     }
     if (revision !== state.libraryRevision) { syncPending = true; return; }
-    reading.saveProgress();
-    const book = activeBook();
-    const before = JSON.stringify(profiles.readingState(book));
-    state.readers[readerId] = mergeReaderState(state.readers[readerId], snapshot, removedIds);
+    const isActive = readerId === state.activeReaderId;
+    if (isActive) reading.saveProgress();
+    const book = isActive ? activeBook() : null;
+    const before = isActive ? JSON.stringify(profiles.readingState(book)) : "";
+    const latestLocal = state.readers[readerId] || localBase;
+    state.readers[readerId] = mergeReaderState(latestLocal, snapshot, removedIds);
     saveReaders();
-    if (book && before !== JSON.stringify(profiles.readingState(book)) && view.isReading() && !removedIds.has(book.id)) {
+    if (isActive && book && before !== JSON.stringify(profiles.readingState(book)) && view.isReading() && !removedIds.has(book.id)) {
       await reading.open(book);
     }
   }
 
-  async function removeDeletedReaderStates(client, readerId, removedIds) {
-    if (!removedIds.size) return;
-    const branch = READER_BRANCHES[readerId];
-    const remote = await client.readGitHubJson(`sync/readers/${readerId}.json`, branch);
-    if (!remote) return;
-    const { reader: snapshot, changed } = planReaderCleanup(state.readers[readerId], remote.value, removedIds);
-    if (changed) await client.writeGitHubJson(`sync/readers/${readerId}.json`, snapshot, branch, remote.sha);
-    state.readers[readerId] = snapshot;
+  async function discoverLegacyReaders(client) {
+    const discovered = [];
+    const remoteCache = new Map();
+    for (let i = 0; i < LEGACY_READER_IDS.length; i++) {
+      const id = LEGACY_READER_IDS[i];
+      const branch = readerBranchName(id);
+      try {
+        const remote = await client.readGitHubJson(readerFilePath(id), branch);
+        if (remote?.value) {
+          remoteCache.set(id, remote);
+          discovered.push({
+            id,
+            name: String(remote.value.name || "").trim() || id,
+            branch,
+            createdAt: Number(remote.value.createdAt) || (i + 1)
+          });
+        }
+      } catch {
+        // Legacy branch does not exist; ignore.
+      }
+    }
+    return { discovered, remoteCache };
   }
 
   async function transferBooks(client, plan) {
@@ -200,11 +222,10 @@ window.YeJian.createSync = function ({ state, storage, profiles, view, reading, 
 
   async function syncToGitHub({ automatic = false } = {}) {
     if (syncInProgress) { syncPending = syncPending || automatic; return false; }
-    const { repository, token, sourceBranch, crawlerRepo } = automatic ? storage.loadGitHubConfig() : view.readGitHubConfig();
+    const savedConfig = storage.loadGitHubConfig();
+    const { repository, token, sourceBranch, crawlerRepo } = automatic ? savedConfig : view.readGitHubConfig();
     const client = window.YeJian.createGithub({ repository, token, storage });
     const branch = GITHUB_BOOKS_BRANCH;
-    const readerId = state.activeReaderId;
-    const readerBranch = READER_BRANCHES[readerId];
     if (!repository || !token) {
       if (!automatic) {
         view.setSettingsPage?.("github");
@@ -235,16 +256,32 @@ window.YeJian.createSync = function ({ state, storage, profiles, view, reading, 
     syncLockTimer = setInterval(refreshSyncLock, 5000);
     const runId = ++syncRunId;
     storage.saveGitHubConfig({ repository, token, sourceBranch, crawlerRepo });
+    const localConfigSnapshot = storage.loadGitHubConfig();
     view.updateSettingsSummary?.();
     view.setSyncFeedback(automatic ? "正在自动同步…" : "正在连接 GitHub…");
     try {
       await reading.saveProgress();
       if (runId !== syncRunId) return false;
-      await Promise.all([
-        client.ensureGitHubBranch(GITHUB_BOOKS_BRANCH, sourceBranch),
-        ...READER_DEFAULTS.map(({ id }) => client.ensureGitHubBranch(READER_BRANCHES[id], sourceBranch))
-      ]);
-      view.setSyncFeedback("正在核对书架…");
+      await client.ensureGitHubBranch(GITHUB_BOOKS_BRANCH, sourceBranch);
+      view.setSyncFeedback("正在核对书架与读者档案…");
+      const readersIndexRead = await client.readGitHubJson(GITHUB_READERS_INDEX_PATH, branch);
+      let remoteReadersIndex = readersIndexRead?.value || null;
+      let legacyRemoteCache = new Map();
+      if (!remoteReadersIndex) {
+        const legacy = await discoverLegacyReaders(client);
+        legacyRemoteCache = legacy.remoteCache;
+        if (legacy.discovered.length) {
+          remoteReadersIndex = { version: 1, updatedAt: 0, config: { crawlerRepo: "", updatedAt: 0 }, readers: legacy.discovered, deleted: [] };
+        }
+      }
+      const localDeletedReaders = storage.loadDeletedReaders();
+      const { index: mergedReadersIndex, deletedIds: deletedReaderIds, config: mergedConfig } = mergeReadersIndex(state.readers, localDeletedReaders, remoteReadersIndex, localConfigSnapshot);
+      if (mergedConfig.crawlerRepo !== localConfigSnapshot.crawlerRepo || mergedConfig.updatedAt > localConfigSnapshot.configUpdatedAt) {
+        storage.saveGitHubConfig({ repository, token, sourceBranch, crawlerRepo: mergedConfig.crawlerRepo, configUpdatedAt: mergedConfig.updatedAt });
+        const crawlerInput = document.querySelector("#github-crawler-repo");
+        if (crawlerInput) crawlerInput.value = mergedConfig.crawlerRepo;
+      }
+      await Promise.all(mergedReadersIndex.readers.map((entry) => client.ensureGitHubBranch(entry.branch, sourceBranch)));
       const manifestRead = await client.readGitHubJson(GITHUB_MANIFEST_PATH, branch);
       let cloudManifest = manifestRead?.value || null;
       if (cloudManifest && (cloudManifest.version || 1) < 3) {
@@ -262,20 +299,62 @@ window.YeJian.createSync = function ({ state, storage, profiles, view, reading, 
         const id = remote.id;
         await client.deleteCloudFile(cloudBookPath(remote, id), branch);
       }
-      const remoteReader = await client.readGitHubJson(`sync/readers/${readerId}.json`, readerBranch);
-      await syncReader(client, readerId, readerBranch, remoteReader, revision, removedIds);
-      for (const { id } of READER_DEFAULTS) {
-        if (id !== readerId) await removeDeletedReaderStates(client, id, removedIds);
+      const activeIds = new Set(mergedReadersIndex.readers.map((entry) => entry.id));
+      for (const entry of mergedReadersIndex.readers) {
+        const remoteReader = legacyRemoteCache.has(entry.id)
+          ? legacyRemoteCache.get(entry.id)
+          : await client.readGitHubJson(readerFilePath(entry.id), entry.branch);
+        await syncReader(client, entry.id, entry.branch, remoteReader, revision, removedIds, entry);
+        if (revision !== state.libraryRevision) { syncPending = true; return false; }
       }
-      if (revision !== state.libraryRevision) { syncPending = true; return false; }
+      for (const existingId of Object.keys(state.readers)) {
+        if (deletedReaderIds.has(existingId) || (!activeIds.has(existingId) && isEmptyPlaceholderReader(state.readers[existingId]))) {
+          delete state.readers[existingId];
+        } else if (!activeIds.has(existingId)) {
+          syncPending = true;
+        }
+      }
       for (const reader of Object.values(state.readers)) {
         for (const id of removedIds) delete reader.books[id];
       }
+      const prevActiveReaderId = state.activeReaderId;
+      if (state.preferredReaderId && state.readers[state.preferredReaderId]) {
+        state.activeReaderId = state.preferredReaderId;
+        state.preferredReaderId = "";
+        storage.saveActiveReader(state.activeReaderId);
+      } else if (!state.readers[state.activeReaderId]) {
+        state.activeReaderId = mergedReadersIndex.readers[0]?.id || Object.keys(state.readers)[0];
+        storage.saveActiveReader(state.activeReaderId);
+      }
       saveReaders();
+      const finalReadersIndex = {
+        ...mergedReadersIndex,
+        readers: mergedReadersIndex.readers
+          .map((entry) => ({
+            ...entry,
+            name: state.readers[entry.id]?.name || entry.name,
+            createdAt: state.readers[entry.id]?.createdAt || entry.createdAt || 0
+          }))
+          .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0) || a.id.localeCompare(b.id))
+      };
+      if (readersIndexChanged(finalReadersIndex, readersIndexRead?.value || null)) {
+        const latestIndexSha = await client.readGitHubFileSha(GITHUB_READERS_INDEX_PATH, branch);
+        if ((latestIndexSha || null) !== (readersIndexRead?.sha || null)) { syncPending = true; return false; }
+        finalReadersIndex.updatedAt = Date.now();
+        await client.writeGitHubJson(GITHUB_READERS_INDEX_PATH, finalReadersIndex, branch, latestIndexSha);
+      }
+      const pendingDeletedReaders = storage.loadDeletedReaders();
+      for (const id of Object.keys(localDeletedReaders)) {
+        if (pendingDeletedReaders[id] === localDeletedReaders[id]) delete pendingDeletedReaders[id];
+      }
+      storage.saveDeletedReaders(pendingDeletedReaders);
       const currentReader = state.readers[state.activeReaderId];
       reading.setTheme(currentReader.settings.theme, false);
       reading.setFontSize(Number(currentReader.settings.fontSize) || 18, false);
+      reading.applyTypographySettings?.(false);
       view.renderReaders();
+      view.updateSettingsSummary?.();
+      window.dispatchEvent(new CustomEvent("yejian:stats-updated"));
       const manifest = createManifest(syncedBooks, tombstones, cloudManifest?.updatedAt || 0, cloudManifest?.folders);
       if (manifestChanged(manifest, cloudManifest)) {
         const latestManifestSha = await client.readGitHubFileSha(GITHUB_MANIFEST_PATH, branch);
@@ -291,6 +370,10 @@ window.YeJian.createSync = function ({ state, storage, profiles, view, reading, 
       if (changes.books.length || changes.deletedIds.length) await storage.applyBookChanges(changes.books, changes.deletedIds);
       if (revision !== state.libraryRevision) { syncPending = true; return; }
       state.books = syncedLocalBooks.map(bookMetadata);
+      if (prevActiveReaderId !== state.activeReaderId && !view.isReading()) {
+        const nextActiveId = state.readers[state.activeReaderId]?.activeBookId;
+        state.activeBookId = state.books.find((book) => book.id === nextActiveId)?.id || state.books[0]?.id || "";
+      }
       const currentBook = state.books.find((book) => book.id === state.activeBookId);
       if (!currentBook && view.isReading()) {
         reading.close();

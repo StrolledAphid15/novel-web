@@ -1,5 +1,5 @@
 window.YeJian.syncModel = (() => {
-  const { emptyReader, mergeReader, bookDescriptor, bookMetadata, mergeDescriptor, isCloudContent, READER_DEFAULTS, DEMO_BOOK_ID, DEMO_TOMBSTONE_AT } = window.YeJian.model;
+  const { emptyReader, mergeReader, bookDescriptor, bookMetadata, mergeDescriptor, isCloudContent, DEFAULT_READER, DEMO_BOOK_ID, DEMO_TOMBSTONE_AT, isValidReaderId, readerBranchName, isEmptyPlaceholderReader } = window.YeJian.model;
 
   function mergeTombstones(manifest, localDeleted, now) {
     const remoteBooks = new Map((manifest?.books || []).map((book) => [book.id, book]));
@@ -99,8 +99,104 @@ window.YeJian.syncModel = (() => {
   }
 
   function readerChanged(reader, remote) {
-    const defaults = emptyReader(READER_DEFAULTS.find(({ id }) => id === reader.id));
+    const defaults = emptyReader({ id: reader.id, name: reader.name, createdAt: reader.createdAt || 0 });
     return !remote || JSON.stringify(reader) !== JSON.stringify(mergeReader(defaults, remote));
+  }
+
+  function mergeReadersIndex(localReaders, localDeleted, remoteIndex, localConfig = {}) {
+    const deleted = new Map();
+    for (const item of (remoteIndex?.deleted || [])) {
+      if (isValidReaderId(item?.id)) deleted.set(item.id, Math.max(deleted.get(item.id) || 0, Number(item.deletedAt) || 0));
+    }
+    for (const [id, deletedAt] of Object.entries(localDeleted || {})) {
+      if (isValidReaderId(id)) deleted.set(id, Math.max(deleted.get(id) || 0, Number(deletedAt) || 0));
+    }
+
+    const remoteList = Array.isArray(remoteIndex?.readers) ? remoteIndex.readers.filter((item) => isValidReaderId(item?.id)) : [];
+    const hasRemoteActive = remoteList.some((item) => (deleted.get(item.id) || 0) < (Number(item.createdAt) || 1));
+
+    const entries = new Map();
+    for (const item of remoteList) {
+      const createdAt = Number(item.createdAt) || 0;
+      if ((deleted.get(item.id) || 0) > createdAt && deleted.get(item.id) > 0) continue;
+      entries.set(item.id, {
+        id: item.id,
+        name: String(item.name || "").trim() || item.id,
+        branch: typeof item.branch === "string" && item.branch.trim() ? item.branch.trim() : readerBranchName(item.id),
+        createdAt
+      });
+    }
+
+    for (const reader of Object.values(localReaders || {})) {
+      if (!isValidReaderId(reader?.id)) continue;
+      if (hasRemoteActive && isEmptyPlaceholderReader(reader) && !entries.has(reader.id)) continue;
+      const createdAt = Number(reader.createdAt) || 0;
+      if ((deleted.get(reader.id) || 0) > createdAt && deleted.get(reader.id) > 0) continue;
+      const existing = entries.get(reader.id);
+      if (!existing) {
+        entries.set(reader.id, {
+          id: reader.id,
+          name: String(reader.name || "").trim() || reader.id,
+          branch: readerBranchName(reader.id),
+          createdAt
+        });
+      } else {
+        entries.set(reader.id, {
+          ...existing,
+          createdAt: existing.createdAt && createdAt ? Math.min(existing.createdAt, createdAt) : (existing.createdAt || createdAt)
+        });
+      }
+    }
+
+    if (!entries.size) {
+      entries.set(DEFAULT_READER.id, {
+        id: DEFAULT_READER.id,
+        name: DEFAULT_READER.name,
+        branch: readerBranchName(DEFAULT_READER.id),
+        createdAt: Date.now()
+      });
+    }
+
+    const readers = [...entries.values()].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0) || a.id.localeCompare(b.id));
+    const activeIds = new Set(readers.map((r) => r.id));
+    const deletedList = [...deleted.entries()]
+      .filter(([id]) => !activeIds.has(id))
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([id, deletedAt]) => ({ id, deletedAt }));
+
+    const remoteCfg = remoteIndex?.config || {};
+    const remoteCfgAt = Number(remoteCfg.updatedAt) || 0;
+    const localCfgAt = Number(localConfig.configUpdatedAt) || 0;
+    const remoteCrawler = String(remoteCfg.crawlerRepo || "").trim();
+    const localCrawler = String(localConfig.crawlerRepo || "").trim();
+    let crawlerRepo = localCrawler;
+    let cfgUpdatedAt = localCfgAt;
+    if (remoteCfgAt > localCfgAt || (remoteCfgAt === localCfgAt && !localCrawler && remoteCrawler)) {
+      crawlerRepo = remoteCrawler;
+      cfgUpdatedAt = remoteCfgAt;
+    }
+
+    const index = {
+      version: 1,
+      updatedAt: Number(remoteIndex?.updatedAt) || 0,
+      config: {
+        repository: String(localConfig.repository || remoteCfg.repository || "").trim(),
+        sourceBranch: String(localConfig.sourceBranch || remoteCfg.sourceBranch || "main").trim() || "main",
+        crawlerRepo,
+        updatedAt: cfgUpdatedAt
+      },
+      readers,
+      deleted: deletedList
+    };
+
+    return { index, deletedIds: new Set(deletedList.map((item) => item.id)), config: index.config };
+  }
+
+  function readersIndexChanged(nextIndex, remoteIndex) {
+    if (!remoteIndex) return true;
+    const { updatedAt, ...next } = nextIndex;
+    const { updatedAt: remoteUpdatedAt, ...prev } = remoteIndex;
+    return JSON.stringify(next) !== JSON.stringify(prev);
   }
 
   function planReaderCleanup(local, remote, removedIds) {
@@ -134,5 +230,5 @@ window.YeJian.syncModel = (() => {
     };
   }
 
-  return { mergeTombstones, planBookSync, planLibrarySync, mergeLibraryResults, mergeReaderState, readerChanged, planReaderCleanup, createManifest, manifestChanged, localChanges };
+  return { mergeTombstones, planBookSync, planLibrarySync, mergeLibraryResults, mergeReaderState, readerChanged, planReaderCleanup, createManifest, manifestChanged, localChanges, mergeReadersIndex, readersIndexChanged };
 })();

@@ -1,5 +1,5 @@
 window.YeJian.createLibrary = function ({ state, storage, profiles, view, reading, onReaderChanged }) {
-  const { emptyReader, decodeTextFile, splitIntoChapters, encodeBackup, decodeBackup, isCloudContent, LOCAL_FOLDER, READER_DEFAULTS } = window.YeJian.model;
+  const { emptyReader, normalizeReader, decodeTextFile, splitIntoChapters, encodeBackup, decodeBackup, isCloudContent, LOCAL_FOLDER, DEFAULT_READER, isValidReaderId } = window.YeJian.model;
   const saveReaders = () => profiles.saveReaders();
   const $ = (selector) => document.querySelector(selector);
 
@@ -124,12 +124,27 @@ window.YeJian.createLibrary = function ({ state, storage, profiles, view, readin
   async function importBackup(file) {
     const data = decodeBackup(await file.text());
     if (!Array.isArray(data.books) || !data.books.every((book) => book.id && book.title && isCloudContent(book))) throw new Error("备份文件格式不正确");
-    if (data.version >= 2 && !READER_DEFAULTS.every(({ id }) => data.readers?.[id]?.id === id && typeof data.readers[id].name === "string" && data.readers[id].name.trim() && data.readers[id].settings && data.readers[id].books && typeof data.readers[id].books === "object" && !Array.isArray(data.readers[id].books))) throw new Error("备份中的读者档案格式不正确");
+    if (data.version >= 2) {
+      const entries = data.readers && typeof data.readers === "object" && !Array.isArray(data.readers) ? Object.entries(data.readers) : [];
+      const valid = entries.length > 0 && entries.every(([id, reader]) => isValidReaderId(id) && reader?.id === id && typeof reader.name === "string" && reader.name.trim() && reader.settings && reader.books && typeof reader.books === "object" && !Array.isArray(reader.books));
+      if (!valid) throw new Error("备份中的读者档案格式不正确");
+    }
     await reading.saveProgress();
     state.libraryRevision += 1;
     reading.close();
     view.setView("library");
-    for (const defaults of READER_DEFAULTS) state.readers[defaults.id] = data.readers?.[defaults.id] || emptyReader(defaults);
+    state.readers = {};
+    if (data.version >= 2 && data.readers) {
+      for (const [id, reader] of Object.entries(data.readers)) {
+        state.readers[id] = normalizeReader(reader, { id, name: reader.name });
+      }
+    } else {
+      state.readers[DEFAULT_READER.id] = emptyReader(DEFAULT_READER);
+    }
+    if (!state.readers[state.activeReaderId]) {
+      state.activeReaderId = Object.keys(state.readers)[0];
+      storage.saveActiveReader(state.activeReaderId);
+    }
     const sharedBooks = profiles.migrateLegacyData(data.books, data.settings, 1);
     await storage.replaceBooks(sharedBooks);
     state.books = await storage.allBooks();
@@ -140,7 +155,7 @@ window.YeJian.createLibrary = function ({ state, storage, profiles, view, readin
   }
 
   async function clearLocalBooks() {
-    if (!confirm("移出此设备上的全部已下载书籍？云端书库和两位读者的阅读记录会保留。")) return;
+    if (!confirm("移出此设备上的全部已下载书籍？云端书库和所有读者的阅读记录会保留。")) return;
     reading.saveProgress();
     state.libraryRevision += 1;
     reading.close();

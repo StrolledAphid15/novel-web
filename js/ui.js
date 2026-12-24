@@ -1,5 +1,5 @@
 window.YeJian.createUi = function ({ state, storage, profiles }) {
-  const { READER_DEFAULTS, LOCAL_FOLDER, bookFolder } = window.YeJian.model;
+  const { LOCAL_FOLDER, bookFolder } = window.YeJian.model;
   const isLocalBook = (id) => window.YeJian.model.isLocalBook(state, id);
   const $ = (selector) => document.querySelector(selector);
   let toastTimer;
@@ -17,17 +17,24 @@ window.YeJian.createUi = function ({ state, storage, profiles }) {
   }
 
   function renderReaders() {
+    const readerList = Object.values(state.readers).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0) || a.id.localeCompare(b.id));
+    const current = state.readers[state.activeReaderId] || readerList[0];
     const switcher = $("#reader-switcher");
     if (switcher) {
-      switcher.innerHTML = READER_DEFAULTS.map(({ id }) => {
-        const active = id === state.activeReaderId;
-        return `<button class="reader-switch-btn${active ? " active" : ""}" type="button" data-reader-id="${safeText(id)}" aria-pressed="${active ? "true" : "false"}">${safeText(state.readers[id].name)}</button>`;
+      switcher.innerHTML = readerList.map((reader) => {
+        const active = reader.id === state.activeReaderId;
+        return `<button class="reader-switch-btn${active ? " active" : ""}" type="button" data-reader-id="${safeText(reader.id)}" aria-pressed="${active ? "true" : "false"}">${safeText(reader.name)}</button>`;
       }).join("");
     }
-    $("#reader-name").value = state.readers[state.activeReaderId].name;
-    $("#collection-eyebrow").textContent = `${state.readers[state.activeReaderId].name} · 共用书库`;
-    const readerSummary = $("#settings-reader-summary");
-    if (readerSummary) readerSummary.textContent = state.readers[state.activeReaderId].name;
+    const nameInput = $("#reader-name");
+    if (nameInput && current) nameInput.value = current.name;
+    const deleteBtn = $("#delete-reader");
+    if (deleteBtn) deleteBtn.disabled = readerList.length <= 1;
+    if (current) {
+      $("#collection-eyebrow").textContent = `${current.name} · 共用书库`;
+      const readerSummary = $("#settings-reader-summary");
+      if (readerSummary) readerSummary.textContent = current.name;
+    }
   }
 
   function renderShelf() {
@@ -167,7 +174,7 @@ window.YeJian.createUi = function ({ state, storage, profiles }) {
 
   function renderCloudCollection() {
     const query = $("#cloud-search").value.trim().toLocaleLowerCase();
-    const allBooks = [...state.cloudCatalog.books].sort((a, b) => (b.updatedAt || b.addedAt || 0) - (a.updatedAt || a.addedAt || 0));
+    const allBooks = [...state.cloudCatalog.books].sort((a, b) => (b.addedAt || b.updatedAt || 0) - (a.addedAt || a.updatedAt || 0));
     const declaredFolders = Array.isArray(state.cloudCatalog.folders) ? state.cloudCatalog.folders.map((name) => String(name || "").trim()).filter(Boolean) : [];
     const hasFolders = declaredFolders.length > 0 || allBooks.length > 0;
     if (!hasFolders) state.activeCloudFolder = null;
@@ -220,6 +227,7 @@ window.YeJian.createUi = function ({ state, storage, profiles }) {
       renderCollection();
     }
     if (inCloud) renderCloudCollection();
+    window.dispatchEvent(new CustomEvent("yejian:view-change", { detail: { view } }));
   }
 
   function setCloudDownloadProgress(id, progress) {
