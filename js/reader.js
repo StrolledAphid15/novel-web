@@ -6,7 +6,7 @@ window.YeJian.createReader = function ({ state, storage, profiles, view }) {
   let activeAdapter = null;
   let readingSession = 0;
   const activeBook = () => currentBook;
-  const chapterGestureState = { wheelAt: -Infinity, wheelChapter: "", wheelOffset: 0, wheelAtEdge: false, wheelUsed: false, touchReady: null, touchScroll: null, changing: false };
+  const chapterGestureState = { wheelAt: -Infinity, wheelChapter: "", wheelOffset: 0, wheelAtEdge: false, wheelUsed: false, wheelLockUntil: 0, wheelLockMaxUntil: 0, wheelLockOffset: 0, touchReady: null, touchScroll: null, changing: false };
   const textReader = window.YeJian.createTextReader({ state, profiles, view });
   const epubReader = window.YeJian.createEpubReader({ state, storage, profiles, view, bindChapterGestures });
   const quoteCard = window.YeJian.createQuoteCard({ state, view });
@@ -64,8 +64,23 @@ window.YeJian.createReader = function ({ state, storage, profiles, view }) {
     target.addEventListener("wheel", (event) => {
       if (event.ctrlKey || event.metaKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
       const now = performance.now();
-      const key = chapterKey();
       const offset = event.deltaY > 0 ? 1 : -1;
+      if (chapterGestureState.changing) {
+        event.preventDefault();
+        chapterGestureState.wheelAt = now;
+        return;
+      }
+      if (now < chapterGestureState.wheelLockUntil && offset === chapterGestureState.wheelLockOffset) {
+        const isContinuousInertia = now - chapterGestureState.wheelAt <= 180;
+        if (isContinuousInertia && now < chapterGestureState.wheelLockMaxUntil) {
+          event.preventDefault();
+          chapterGestureState.wheelAt = now;
+          chapterGestureState.wheelLockUntil = Math.min(chapterGestureState.wheelLockMaxUntil, now + 180);
+          return;
+        }
+        chapterGestureState.wheelLockUntil = 0;
+      }
+      const key = chapterKey();
       if (now - chapterGestureState.wheelAt > 200) {
         chapterGestureState.wheelChapter = key;
         chapterGestureState.wheelOffset = offset;
@@ -77,6 +92,9 @@ window.YeJian.createReader = function ({ state, storage, profiles, view }) {
       if (!key || key !== chapterGestureState.wheelChapter || !canMove(offset) || !chapterGestureState.wheelAtEdge || chapterGestureState.wheelUsed || !atEdge(offset)) return;
       event.preventDefault();
       chapterGestureState.wheelUsed = true;
+      chapterGestureState.wheelLockOffset = offset;
+      chapterGestureState.wheelLockUntil = now + 450;
+      chapterGestureState.wheelLockMaxUntil = now + 900;
       turnChapter(offset);
     }, { passive: false, capture: true });
     target.addEventListener("scroll", () => {

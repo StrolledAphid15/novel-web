@@ -245,7 +245,11 @@ window.YeJian.createEpubReader = function ({ state, storage, profiles, view, bin
     try {
       await currentRendition.display(value);
       if (!isCurrent()) return;
-      if (position === "end") {
+      if (position === "start") {
+        [...scrollContainers(), $("#reader-scroll")].filter(Boolean).forEach((scroller) => {
+          scroller.scrollTop = 0;
+        });
+      } else if (position === "end") {
         // Wait for the chapter's font and iframe layout before measuring its bottom.
         await new Promise(requestAnimationFrame);
         if (!isCurrent()) return;
