@@ -1,4 +1,4 @@
-const CACHE_NAME = "yejian-shell-v57";
+const CACHE_NAME = "yejian-shell-v58";
 const APP_FILES = [
   "./", "./index.html", "./styles.css?v=2.0.2", "./app.js?v=2.0.2",
   "./js/model.js?v=2.0.2", "./js/text-tools.js?v=2.0.2", "./js/storage.js?v=2.0.2", "./js/profiles.js?v=2.0.2",
