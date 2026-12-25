@@ -32,6 +32,100 @@ window.YeJian.createReader = function ({ state, storage, profiles, view }) {
     })
   });
 
+  const canMove = (offset) => !$(offset < 0 ? "#prev-chapter" : "#next-chapter").disabled;
+
+  function getActiveScroller() {
+    const candidates = [...(activeAdapter?.scrollContainers?.() || []), $("#reader-scroll")].filter(Boolean);
+    return candidates.find((el) => el.scrollHeight - el.clientHeight > 1) || $("#reader-scroll");
+  }
+
+  function atEdge(offset) {
+    // EPUB iframes expand to content height; their outer containers do the scrolling.
+    const scrollers = [$("#reader-scroll"), ...(activeAdapter?.scrollContainers?.() || [])];
+    return scrollers.filter(Boolean).every((scroller) => offset < 0
+      ? scroller.scrollTop <= 3
+      : scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 3);
+  }
+
+  function focusReaderScroll() {
+    const scroller = $("#reader-scroll");
+    if (!scroller || $(".reader-stage").hidden) return;
+    if (document.activeElement && document.activeElement !== scroller && document.activeElement !== document.body) {
+      document.activeElement.blur?.();
+    }
+    scroller.focus({ preventScroll: true });
+  }
+
+  async function turnChapter(offset) {
+    const session = readingSession;
+    resetChapterGesture();
+    chapterGestureState.changing = true;
+    try {
+      await moveChapter(offset, { position: offset < 0 ? "end" : "start" });
+    } catch (error) {
+      if (session === readingSession) view.notify(error.message);
+    } finally {
+      if (session === readingSession) chapterGestureState.changing = false;
+    }
+  }
+
+  function handleReaderKeydown(event) {
+    if ($(".reader-stage").hidden || document.body.classList.contains("boss-mode") || document.querySelector("dialog[open]") || drawer.isOpen()) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target;
+    if (target?.closest?.("input, textarea, select, [contenteditable='true']")) return;
+
+    const key = event.key;
+    if (!event.shiftKey) {
+      if (key === "f" || key === "F") {
+        event.preventDefault();
+        setImmersive();
+        return;
+      }
+      if (key === "Escape" && immersive) {
+        event.preventDefault();
+        setImmersive(false);
+        return;
+      }
+      if (key === "ArrowLeft" && canMove(-1)) {
+        event.preventDefault();
+        moveChapter(-1).catch((error) => view.notify(error.message));
+        return;
+      }
+      if (key === "ArrowRight" && canMove(1)) {
+        event.preventDefault();
+        moveChapter(1).catch((error) => view.notify(error.message));
+        return;
+      }
+      if (key === "ArrowDown" || key === "ArrowUp") {
+        if (target?.closest?.(".typography-popover, .selection-popover")) return;
+        const scroller = getActiveScroller();
+        if (!scroller) return;
+        event.preventDefault();
+        scroller.scrollBy({ top: (key === "ArrowDown" ? 1 : -1) * 72, behavior: "auto" });
+        return;
+      }
+    }
+
+    if (event.code === "Space" || key === " ") {
+      if (target?.closest?.(".typography-popover, .selection-popover")) return;
+      event.preventDefault();
+      if (chapterGestureState.changing) return;
+      const offset = event.shiftKey ? -1 : 1;
+      if (atEdge(offset)) {
+        if (!event.repeat && activeAdapter?.chapterKey?.() != null && canMove(offset)) {
+          turnChapter(offset);
+        }
+        return;
+      }
+      const scroller = getActiveScroller();
+      if (!scroller) return;
+      const step = Math.max(120, Math.round(scroller.clientHeight * 0.88));
+      const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      scroller.scrollBy({ top: offset * step, behavior: reducedMotion ? "auto" : "smooth" });
+    }
+  }
+
   function bindChapterGestures(target) {
     let touch = null;
     const chapterKey = () => {
@@ -41,26 +135,9 @@ window.YeJian.createReader = function ({ state, storage, profiles, view }) {
       if (index == null) return "";
       return `${readingSession}:${book.id}:${index}`;
     };
-    const canMove = (offset) => !$(offset < 0 ? "#prev-chapter" : "#next-chapter").disabled;
-    const atEdge = (offset) => {
-      // EPUB iframes expand to content height; their outer containers do the scrolling.
-      const scrollers = [$("#reader-scroll"), ...(activeAdapter?.scrollContainers() || [])];
-      return scrollers.filter(Boolean).every((scroller) => offset < 0
-        ? scroller.scrollTop <= 3
-        : scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 3);
-    };
-    const turnChapter = async (offset) => {
-      const session = readingSession;
-      resetChapterGesture();
-      chapterGestureState.changing = true;
-      try {
-        await moveChapter(offset, { position: offset < 0 ? "end" : "start" });
-      } catch (error) {
-        if (session === readingSession) view.notify(error.message);
-      } finally {
-        if (session === readingSession) chapterGestureState.changing = false;
-      }
-    };
+    if (target !== $("#reader-scroll")) {
+      target.addEventListener("keydown", handleReaderKeydown);
+    }
     target.addEventListener("wheel", (event) => {
       if (event.ctrlKey || event.metaKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
       const now = performance.now();
@@ -221,6 +298,7 @@ window.YeJian.createReader = function ({ state, storage, profiles, view }) {
     document.querySelector(".app-shell")?.classList.toggle("immersive-reading", immersive);
     $("#typography-popover") && ($("#typography-popover").hidden = true);
     hideSelectionPopover();
+    focusReaderScroll();
   }
 
   function addCurrentBookmark() {
@@ -321,6 +399,7 @@ window.YeJian.createReader = function ({ state, storage, profiles, view }) {
   async function moveChapter(offset, options) {
     resetChapterGesture();
     await activeAdapter?.moveChapter(offset, options);
+    focusReaderScroll();
   }
 
   function close() {
@@ -347,7 +426,10 @@ window.YeJian.createReader = function ({ state, storage, profiles, view }) {
     currentBook = book;
     activeAdapter = book.format === "epub" ? epubReader : textReader;
     await activeAdapter.open(book);
-    if (session === readingSession && window.innerWidth <= 760) $("#sidebar").classList.remove("open");
+    if (session === readingSession) {
+      if (window.innerWidth <= 760) $("#sidebar").classList.remove("open");
+      focusReaderScroll();
+    }
   }
 
   function bindEvents() {
@@ -364,18 +446,7 @@ window.YeJian.createReader = function ({ state, storage, profiles, view }) {
     $("#next-chapter").addEventListener("click", () => moveChapter(1).catch((error) => view.notify(error.message)));
     $("#end-prev-chapter").addEventListener("click", () => moveChapter(-1).catch((error) => view.notify(error.message)));
     $("#end-next-chapter").addEventListener("click", () => moveChapter(1).catch((error) => view.notify(error.message)));
-    document.addEventListener("keydown", (event) => {
-      if ($(".reader-stage").hidden || document.querySelector("dialog[open]")) return;
-      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-      if (event.target?.closest?.("input, textarea, select")) return;
-      if (event.key === "ArrowLeft" && !$("#prev-chapter").disabled) {
-        event.preventDefault();
-        moveChapter(-1).catch((error) => view.notify(error.message));
-      } else if (event.key === "ArrowRight" && !$("#next-chapter").disabled) {
-        event.preventDefault();
-        moveChapter(1).catch((error) => view.notify(error.message));
-      }
-    });
+    document.addEventListener("keydown", handleReaderKeydown);
     $("#reader-scroll").addEventListener("scroll", () => {
       saveProgress({ defer: true });
       hideSelectionPopover();
@@ -405,20 +476,6 @@ window.YeJian.createReader = function ({ state, storage, profiles, view }) {
       const yRatio = (event.clientY - rect.top) / Math.max(1, window.innerHeight);
       if (event.clientY > window.innerHeight * 0.22 && event.clientY < window.innerHeight * 0.82 && yRatio >= 0) {
         setImmersive();
-      }
-    });
-
-    // F 键切换沉浸阅读
-    document.addEventListener("keydown", (event) => {
-      if ($(".reader-stage").hidden || document.querySelector("dialog[open]")) return;
-      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-      if (event.target?.closest?.("input, textarea, select")) return;
-      if (event.key === "f" || event.key === "F") {
-        event.preventDefault();
-        setImmersive();
-      } else if (event.key === "Escape" && immersive) {
-        event.preventDefault();
-        setImmersive(false);
       }
     });
 
